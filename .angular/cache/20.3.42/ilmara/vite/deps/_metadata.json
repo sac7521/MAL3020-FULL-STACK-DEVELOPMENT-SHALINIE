@@ -1,0 +1,76 @@
+{
+  "hash": "3d0db12e",
+  "configHash": "ea1266dc",
+  "lockfileHash": "95e24a56",
+  "browserHash": "1c43c63b",
+  "optimized": {
+    "@angular/common": {
+      "src": "../../../../../../node_modules/@angular/common/fesm2022/common.mjs",
+      "file": "@angular_common.js",
+      "fileHash": "9480179d",
+      "needsInterop": false
+    },
+    "@angular/common/http": {
+      "src": "../../../../../../node_modules/@angular/common/fesm2022/http.mjs",
+      "file": "@angular_common_http.js",
+      "fileHash": "19094c56",
+      "needsInterop": false
+    },
+    "@angular/core": {
+      "src": "../../../../../../node_modules/@angular/core/fesm2022/core.mjs",
+      "file": "@angular_core.js",
+      "fileHash": "ac8ad1d2",
+      "needsInterop": false
+    },
+    "@angular/forms": {
+      "src": "../../../../../../node_modules/@angular/forms/fesm2022/forms.mjs",
+      "file": "@angular_forms.js",
+      "fileHash": "95f71787",
+      "needsInterop": false
+    },
+    "@angular/platform-browser": {
+      "src": "../../../../../../node_modules/@angular/platform-browser/fesm2022/platform-browser.mjs",
+      "file": "@angular_platform-browser.js",
+      "fileHash": "7d9ae77b",
+      "needsInterop": false
+    },
+    "rxjs": {
+      "src": "../../../../../../node_modules/rxjs/dist/esm5/index.js",
+      "file": "rxjs.js",
+      "fileHash": "ecf23154",
+      "needsInterop": false
+    },
+    "socket.io-client": {
+      "src": "../../../../../../node_modules/socket.io-client/build/esm/index.js",
+      "file": "socket__io-client.js",
+      "fileHash": "eba07139",
+      "needsInterop": false
+    },
+    "zone.js": {
+      "src": "../../../../../../node_modules/zone.js/fesm2015/zone.js",
+      "file": "zone__js.js",
+      "fileHash": "6d465164",
+      "needsInterop": true
+    }
+  },
+  "chunks": {
+    "chunk-TJNGOTCB": {
+      "file": "chunk-TJNGOTCB.js"
+    },
+    "chunk-5J3AYN2U": {
+      "file": "chunk-5J3AYN2U.js"
+    },
+    "chunk-552OEO56": {
+      "file": "chunk-552OEO56.js"
+    },
+    "chunk-F2WSRHMC": {
+      "file": "chunk-F2WSRHMC.js"
+    },
+    "chunk-RSS3ODKE": {
+      "file": "chunk-RSS3ODKE.js"
+    },
+    "chunk-52HUZRLU": {
+      "file": "chunk-52HUZRLU.js"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    environment:
+      PORT: 3000
+      MONGO_URI: mongodb://host.docker.internal:27017/ilmara
+      JWT_SECRET: ${JWT_SECRET:-replace-this-development-secret}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      CLIENT_ORIGIN: http://localhost:8080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+  web:
+    build: .
+    ports:
+      - "8080:80"
+      - "4200:80"
+    depends_on: [api]
+    restart: unless-stopped
