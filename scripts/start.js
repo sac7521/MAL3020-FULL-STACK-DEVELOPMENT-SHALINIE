@@ -4,10 +4,7 @@ const { spawn } = require('node:child_process');
 if (existsSync('.env')) process.loadEnvFile('.env');
 
 const services = [
-  {
-    name: 'API',
-    args: ['server/src/index.js'],
-  },
+  { name: 'API', args: ['server/src/index.js'] },
   {
     name: 'Web',
     args: ['node_modules/@angular/cli/bin/ng.js', 'serve', '--host', '0.0.0.0', '--port', '4300'],

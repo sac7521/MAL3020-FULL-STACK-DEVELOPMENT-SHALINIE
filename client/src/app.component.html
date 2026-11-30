@@ -1,21 +1,22 @@
-<div class="app-root" [class.light]="theme === 'light'">
+<div class="app-root" [class.light]="theme === 'light'" [class.low-bandwidth]="lowBandwidth">
   <div class="ambient ambient-one"></div>
   <div class="ambient ambient-two"></div>
 
   <header class="topbar" *ngIf="user as currentUser">
     <a class="brand" (click)="setPage('dashboard')" aria-label="ILMARA dashboard">
       <span class="brand-icon">I</span>
-      <span class="brand-copy"><strong>ILMARA</strong><small>University Learning Hub</small></span>
+      <span class="brand-copy"><strong>ILMARA</strong><small>Learning &amp; Academic Resources</small></span>
     </a>
     <label class="global-search">
       <span aria-hidden="true">⌕</span>
-      <input [(ngModel)]="search" name="globalSearch" placeholder="Search courses and assignments">
+      <input [(ngModel)]="search" name="globalSearch" [placeholder]="t('searchPlaceholder')">
       <kbd>⌘ K</kbd>
     </label>
     <div class="top-actions">
       <button class="icon-button" (click)="toggleTheme()" [attr.aria-label]="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'">{{theme === 'dark' ? '☼' : '☾'}}</button>
-      <button class="icon-button ai-trigger" (click)="openAi()" aria-label="Open ILMARA AI">✧</button>
-      <div class="notification-anchor">
+      <label class="mode-control"><span>EN / BM</span><select name="language" [ngModel]="language" (ngModelChange)="setLanguage($event)" aria-label="Interface language"><option value="en">English</option><option value="ms">Bahasa Melayu</option></select></label>
+      <button class="mode-control low-bandwidth-toggle" type="button" (click)="toggleLowBandwidth()" [attr.aria-pressed]="lowBandwidth"><span>{{t('lowBandwidth')}}</span><strong>{{lowBandwidth ? 'ON' : 'OFF'}}</strong></button>
+       <div class="notification-anchor">
         <button class="icon-button notification-trigger" (click)="toggleNotifications()" [attr.aria-expanded]="notificationsOpen" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="notification-count" *ngIf="unreadActivityCount">{{unreadActivityCount > 9 ? '9+' : unreadActivityCount}}</span></button>
         <section class="notification-popover glass-card" *ngIf="notificationsOpen" aria-label="Recent notifications">
           <div class="popover-heading"><strong>Notifications</strong><span>{{activityLogs.length}} recent</span></div>
@@ -33,50 +34,48 @@
         <section class="profile-popover glass-card" *ngIf="profileOpen" aria-label="Profile information">
           <div class="profile-popover-identity"><span class="user-avatar">{{currentUser.name.slice(0, 1).toUpperCase()}}</span><div><strong>{{currentUser.name}}</strong><small>{{roleTitle}}</small></div></div>
           <div class="profile-popover-email">{{currentUser.email}}</div>
-          <button class="profile-sign-out" (click)="logout()">Sign out</button>
+          <button class="profile-sign-out" (click)="logout()">{{t('signOut')}}</button>
         </section>
       </div>
     </div>
   </header>
 
   <main class="auth-screen" *ngIf="!user">
+    <div class="auth-language-switch">
+      <label class="mode-control"><span>EN / BM</span><select name="authLanguage" [ngModel]="language" (ngModelChange)="setLanguage($event)" aria-label="Interface language"><option value="en">English</option><option value="ms">Bahasa Melayu</option></select></label>
+      <button class="mode-control low-bandwidth-toggle" type="button" (click)="toggleLowBandwidth()" [attr.aria-pressed]="lowBandwidth"><span>{{t('lowBandwidth')}}</span><strong>{{lowBandwidth ? 'ON' : 'OFF'}}</strong></button>
+    </div>
     <section class="auth-intro">
       <div class="eyebrow"><span class="status-dot"></span> LEARN · TEACH · CONNECT</div>
-      <h1>Your campus,<br><em>in a new light.</em></h1>
-      <p>One connected space for your courses, assignments, and academic community.</p>
+      <h1 class="brand-title">Innovative Learning Management and Academic Resource Access <em>(ILMARA)</em></h1>
+      <p>Empowering Your University Learning Journey.</p>
       <div class="auth-orbit"><span>ILMARA</span><i></i><b></b></div>
     </section>
     <form class="auth-card glass-card" (ngSubmit)="authenticate()">
-      <div class="eyebrow">{{registering ? 'STUDENT REGISTRATION' : 'YOUR LEARNING SPACE'}}</div>
-      <h2>{{registering ? 'Create your account' : 'Welcome back'}}</h2>
-      <p class="auth-subtitle">{{registering ? 'Join your university community.' : 'Sign in to continue to ILMARA.'}}</p>
+      <div class="eyebrow">YOUR LEARNING SPACE</div>
+      <h2>{{t('welcome')}}</h2>
+      <p class="auth-subtitle">Sign in to continue to ILMARA.</p>
       <div *ngIf="error" class="inline-alert error-alert">{{error}}</div>
       <div *ngIf="message" class="inline-alert success-alert">{{message}}</div>
-      <label *ngIf="registering" class="field-label">Full name
-        <input name="name" [(ngModel)]="registeringForm.name" autocomplete="name" required>
-      </label>
       <label class="field-label">University email
-        <input name="email" type="email" [(ngModel)]="registeringForm.email" autocomplete="email" [attr.pattern]="registering ? universityEmailPattern : null" required>
-        <small *ngIf="registering">Use your @ilmara.edu.my address.</small>
+        <input name="email" type="email" [(ngModel)]="loginEmail" autocomplete="email" required>
       </label>
       <label class="field-label">Password
-        <input name="password" type="password" [(ngModel)]="registeringForm.password" [attr.autocomplete]="registering ? 'new-password' : 'current-password'" minlength="8" [attr.pattern]="registering ? passwordPattern : null" required>
-        <small *ngIf="registering">At least 8 characters, including an uppercase letter, a lowercase letter, a number, and a symbol.</small>
+        <input name="password" type="password" [(ngModel)]="loginPassword" autocomplete="current-password" required>
       </label>
-      <button class="primary-button wide-button">{{registering ? 'Create student account' : 'Sign in'}}</button>
-      <p *ngIf="registering" class="privacy-note">Public registration is for students. Teacher and administrator accounts are managed privately.</p>
-      <p class="auth-switch">{{registering ? 'Already have an account?' : 'New to ILMARA?'}} <button type="button" (click)="toggleRegistration()">{{registering ? 'Sign in' : 'Create a student account'}}</button></p>
+      <button class="primary-button wide-button">{{t('signIn')}}</button>
+      <p class="privacy-note">Accounts are created and managed by ILMARA administrators.</p>
     </form>
   </main>
 
   <div class="workspace-shell" *ngIf="user as currentUser">
     <aside class="side-navigation" aria-label="Main navigation">
       <div class="sidebar-section-label">Workspace</div>
-      <button class="sidebar-link" [class.active]="page === 'dashboard'" [attr.aria-current]="page === 'dashboard' ? 'page' : null" (click)="setPage('dashboard')"><span>⌂</span>Overview</button>
-      <button class="sidebar-link" [class.active]="page === 'courses'" [attr.aria-current]="page === 'courses' ? 'page' : null" (click)="setPage('courses')"><span>▦</span>Courses</button>
-      <button class="sidebar-link" [class.active]="page === 'assignments'" [attr.aria-current]="page === 'assignments' ? 'page' : null" (click)="setPage('assignments')"><span>↗</span>Assignments</button>
-      <button *ngIf="currentUser.role !== 'admin'" class="sidebar-link" [class.active]="page === 'timetable'" [attr.aria-current]="page === 'timetable' ? 'page' : null" (click)="setPage('timetable')"><span>◷</span>Timetable</button>
-      <button class="sidebar-link" [class.active]="page === 'activity'" [attr.aria-current]="page === 'activity' ? 'page' : null" (click)="setPage('activity')"><span>◉</span>Activity log</button>
+      <button class="sidebar-link" [class.active]="page === 'dashboard'" [attr.aria-current]="page === 'dashboard' ? 'page' : null" (click)="setPage('dashboard')"><span>⌂</span>{{t('overview')}}</button>
+      <button class="sidebar-link" [class.active]="page === 'courses'" [attr.aria-current]="page === 'courses' ? 'page' : null" (click)="setPage('courses')"><span>▦</span>{{t('courses')}}</button>
+      <button class="sidebar-link" [class.active]="page === 'assignments'" [attr.aria-current]="page === 'assignments' ? 'page' : null" (click)="setPage('assignments')"><span>↗</span>{{t('assignments')}}</button>
+      <button *ngIf="currentUser.role !== 'admin'" class="sidebar-link" [class.active]="page === 'timetable'" [attr.aria-current]="page === 'timetable' ? 'page' : null" (click)="setPage('timetable')"><span>◷</span>{{t('timetable')}}</button>
+      <button class="sidebar-link" [class.active]="page === 'activity'" [attr.aria-current]="page === 'activity' ? 'page' : null" (click)="setPage('activity')"><span>◉</span>{{t('activity')}}</button>
       <div class="sidebar-section-label sidebar-section-spaced" *ngIf="currentUser.role === 'admin'">Manage</div>
       <button *ngIf="currentUser.role === 'admin'" class="sidebar-link" [class.active]="page === 'admin'" [attr.aria-current]="page === 'admin' ? 'page' : null" (click)="setPage('admin')"><span>⚙</span>Administration</button>
       <div class="sidebar-spacer"></div>
@@ -84,13 +83,12 @@
     <main class="workspace">
     <div class="workspace-heading">
       <div>
-        <div class="eyebrow"><span class="status-dot"></span>{{today}} <span class="heading-divider">/</span> {{roleTitle}} workspace</div>
+        <div class="eyebrow"><span class="status-dot"></span>{{today}} <span class="heading-divider">/</span> {{roleTitle}} {{t('workspace')}}</div>
         <h1>{{heading}}</h1>
-        <p>{{page === 'dashboard' ? dashboardSubheading : page === 'activity' ? 'Live campus alerts and administrator audit entries.' : 'Stay on top of your academic community.'}}</p>
+        <p>{{page === 'dashboard' ? dashboardSubheading : page === 'activity' ? t('activitySubtitle') : (language === 'ms' ? 'Sentiasa mengikuti komuniti akademik anda.' : 'Stay on top of your academic community.')}}</p>
       </div>
       <div class="heading-actions">
         <button *ngIf="currentUser.role !== 'student' && page === 'courses'" class="primary-button" (click)="openCourseForm()">＋ Create course</button>
-        <button class="outline-button" (click)="openAi()"><span class="sparkle">✧</span> Ask ILMARA AI</button>
       </div>
     </div>
 
@@ -98,14 +96,14 @@
     <div *ngIf="message" class="toast-message" role="status">{{message}}</div>
 
     <section *ngIf="page === 'activity'" class="content-panel glass-card activity-panel">
-      <div class="section-heading listing-heading"><div><div class="eyebrow">LIVE CAMPUS UPDATES</div><h2>Activity & audit log</h2><p>Published alerts and administrator actions for courses you can access.</p></div><span class="live-indicator"><i></i> LIVE</span></div>
+      <div class="section-heading listing-heading"><div><div class="eyebrow">LIVE CAMPUS UPDATES</div><h2>Activity &amp; audit log</h2><p>Assessments, announcements, campus updates, and administrator actions for courses you can access.</p></div><div class="heading-actions"><span class="live-indicator"><i></i> LIVE</span><button class="outline-button compact-button" (click)="loadActivity()">Refresh</button></div></div>
       <div class="activity-list">
         <article class="activity-row" *ngFor="let activity of activityLogs">
-          <span class="activity-icon">{{activity.action === 'campus_alert.published' ? '!' : '↻'}}</span>
+          <span class="activity-icon">{{activity.action === 'campus_alert.published' ? '!' : activity.action === 'assignment.published' ? '↗' : activity.action === 'announcement.published' ? '▤' : '↻'}}</span>
           <div class="activity-content"><strong>{{activity.summary}}</strong><p>{{activity.courseCode}} · {{activity.courseTitle}}</p><small>{{activity.actorName}} · {{activity.createdAt | date:'medium'}}</small></div>
-          <span class="activity-kind">{{activity.action === 'campus_alert.published' ? 'PUBLISHED' : 'AUDIT'}}</span>
+          <span class="activity-kind">{{activity.action === 'campus_alert.published' ? 'CAMPUS UPDATE' : activity.action === 'assignment.published' ? 'ASSESSMENT' : activity.action === 'announcement.published' ? 'ANNOUNCEMENT' : 'AUDIT'}}</span>
         </article>
-        <div class="empty-state list-empty" *ngIf="!activityLogs.length"><strong>No activity yet</strong><small>Published campus alerts and their audit history will appear here in real time.</small></div>
+        <div class="empty-state list-empty" *ngIf="!activityLogs.length"><strong>No activity yet</strong><small>New assessments, announcements, and campus updates will appear here.</small></div>
       </div>
     </section>
 
@@ -114,7 +112,7 @@
         <div class="continuity-banner-heading"><span class="status-dot"></span><div><div class="eyebrow">CAMPUS CONTINUITY</div><h2>Active class updates</h2></div></div>
         <article class="continuity-alert" *ngFor="let alert of campusAlerts | slice:0:3" [class.resolved-alert]="alert.status === 'resolved'">
           <div><span class="course-code">{{alert.course.code}}</span><span class="continuity-status">{{alert.status === 'active' ? 'ACTIVE' : 'RESOLVED'}}</span><h3>{{alert.title}}</h3><p>{{alert.message}}</p><small>{{alert.createdAt | date:'medium'}} · {{alert.author?.name || 'ILMARA administration'}}</small></div>
-          <a *ngIf="alert.sourceUrl" [href]="alert.sourceUrl" target="_blank" rel="noopener noreferrer">Official information ↗</a>
+          <a *ngIf="alert.sourceUrl" [href]="alert.sourceUrl" target="_blank" rel="noopener noreferrer">{{alert.sourceName || 'Official Malaysian source'}} ↗</a>
         </article>
       </section>
       <section class="hero-panel glass-card">
@@ -151,7 +149,7 @@
           <span class="metric-icon amber-icon">◷</span><span class="metric-label">TO REVIEW</span><strong>{{stats?.pendingSubmissions || 0}}</strong><small>Submissions without a grade</small>
         </article>
         <article class="metric-card glass-card" *ngIf="currentUser.role === 'admin'">
-          <span class="metric-icon indigo-icon">♙</span><span class="metric-label">USER ACCOUNTS</span><strong>{{stats?.totalUsers || 0}}</strong><small>{{stats?.studentAccounts || 0}} students · {{stats?.teacherAccounts || 0}} teachers</small>
+          <span class="metric-icon indigo-icon">♙</span><span class="metric-label">USER ACCOUNTS</span><strong>{{stats?.totalUsers || 0}}</strong><small>{{stats?.studentAccounts || 0}} students · {{stats?.teacherAccounts || 0}} lecturers</small>
         </article>
         <article class="metric-card glass-card" *ngIf="currentUser.role === 'admin'">
           <span class="metric-icon cyan-icon">▦</span><span class="metric-label">ACTIVE COURSES</span><strong>{{stats?.courses || 0}}</strong><small>{{stats?.students || 0}} course enrollments</small>
@@ -193,7 +191,7 @@
         <section class="content-panel glass-card course-preview">
           <div class="section-heading"><div><div class="eyebrow">YOUR LEARNING SPACE</div><h2>{{currentUser.role === 'student' ? 'My courses' : currentUser.role === 'lecturer' ? 'Teaching courses' : 'Course overview'}}</h2></div><button class="subtle-link" (click)="setPage('courses')">All courses <span>→</span></button></div>
           <div class="mini-course-grid">
-            <article class="mini-course" *ngFor="let course of courses | slice:0:3" (click)="course.isEnrolled === false && currentUser.role === 'student' ? enrol(course) : selectCourse(course)">
+            <article class="mini-course" *ngFor="let course of courses | slice:0:3" (click)="selectCourse(course)">
               <span class="mini-course-code">{{course.code}}</span><strong>{{course.title}}</strong><small>{{course.studentCount || 0}} students</small><span class="mini-arrow">↗</span>
             </article>
             <div class="empty-state compact-empty" *ngIf="!courses.length"><small>No courses are available yet.</small></div>
@@ -218,10 +216,16 @@
       <section class="course-form-panel" *ngIf="showCourseForm">
         <div class="section-heading"><div><div class="eyebrow">{{editingCourse ? 'UPDATE COURSE' : 'NEW LEARNING SPACE'}}</div><h2>{{editingCourse ? 'Edit course details' : 'Create a course'}}</h2></div><button class="icon-button" (click)="showCourseForm = false" aria-label="Close form">×</button></div>
         <form (ngSubmit)="saveCourse()">
-          <div class="form-grid"><label class="field-label">Course title<input name="courseTitle" [(ngModel)]="courseForm.title" required></label><label class="field-label">Course code<input name="courseCode" [(ngModel)]="courseForm.code" required></label><label class="field-label form-wide">Description<textarea name="courseDescription" [(ngModel)]="courseForm.description" rows="2"></textarea></label></div>
-          <label *ngIf="currentUser.role === 'admin' && !editingCourse" class="field-label lecturer-select">Assign teachers <small>Enrolled students are automatically balanced across these class groups.</small>
+          <div class="form-grid"><label class="field-label">Course title<input name="courseTitle" [(ngModel)]="courseForm.title" required></label><label class="field-label">Course code<input name="courseCode" [(ngModel)]="courseForm.code" [attr.pattern]="editingCourse && courseForm.code === editingCourse.code ? null : courseCodePattern" required><small>Use 3 letters followed by 6 digits (for example, DIT123456).</small></label><label class="field-label">Diploma/program<input name="courseDiploma" [(ngModel)]="courseForm.diploma" maxlength="120"></label><label class="field-label form-wide">Description<textarea name="courseDescription" [(ngModel)]="courseForm.description" rows="2"></textarea></label></div>
+          <section class="text-resource-editor" *ngIf="currentUser.role === 'admin'">
+            <div class="section-heading"><div><div class="eyebrow">{{t('textResources')}}</div><h3>{{t('addResource')}}</h3></div></div>
+            <article class="text-resource-item" *ngFor="let resource of courseForm.textResources || []; let resourceIndex = index"><div><strong>{{resource.title}}</strong><p>{{resource.content}}</p></div><button type="button" class="delete-course" (click)="removeTextResource(resourceIndex)" [attr.aria-label]="'Remove ' + resource.title">×</button></article>
+            <div class="form-grid"><label class="field-label">Resource title<input name="textResourceTitle" [(ngModel)]="textResourceDraft.title" maxlength="120"></label><label class="field-label form-wide">Text content<textarea name="textResourceContent" [(ngModel)]="textResourceDraft.content" rows="4" maxlength="10000"></textarea></label></div>
+            <button type="button" class="outline-button compact-button" (click)="addTextResource()">＋ {{t('addResource')}}</button>
+          </section>
+          <label *ngIf="currentUser.role === 'admin' && !editingCourse" class="field-label lecturer-select">Assign lecturers <small>Enrolled students are automatically balanced across these class groups.</small>
             <select name="courseLecturers" [(ngModel)]="courseForm.lecturers" multiple size="4"><option *ngFor="let lecturer of lecturerOptions" [ngValue]="lecturer._id">{{lecturer.name}} · {{lecturer.email}}</option></select>
-            <small *ngIf="!lecturerOptions.length">No teacher accounts found. Set an existing user to Teacher first.</small>
+            <small *ngIf="!lecturerOptions.length">No lecturer accounts found. Set an existing user to Lecturer first.</small>
           </label>
           <div class="form-actions"><button class="primary-button">{{editingCourse ? 'Save changes' : 'Create course'}}</button><button type="button" class="outline-button" (click)="showCourseForm = false">Cancel</button></div>
         </form>
@@ -231,11 +235,10 @@
         <article class="course-card" *ngFor="let course of filteredCourses">
           <div class="course-cover"><span class="course-monogram">{{course.code.slice(0, 2)}}</span><span class="course-code">{{course.code}}</span><button *ngIf="currentUser.role === 'admin'" class="course-menu" (click)="openCourseForm(course)" aria-label="Edit course">···</button></div>
           <div class="course-card-body"><h3>{{course.title}}</h3><p>{{course.description || 'Course learning space and resources.'}}</p>
-            <div class="course-teacher" *ngIf="currentUser.role === 'student' && course.classAssignment"><span class="teacher-avatar">{{course.classAssignment.lecturer.name.slice(0, 1)}}</span><span>Your teacher <strong>{{course.classAssignment.lecturer.name}}</strong></span></div>
+            <div class="course-teacher" *ngIf="currentUser.role === 'student' && course.classAssignment"><span class="teacher-avatar">{{course.classAssignment.lecturer.name.slice(0, 1)}}</span><span>Your lecturer <strong>{{course.classAssignment.lecturer.name}}</strong></span></div>
             <div class="class-groups" *ngIf="currentUser.role === 'admin' && course.classGroups?.length"><span *ngFor="let group of course.classGroups">{{group.lecturer.name}} · {{group.studentCount}}</span></div>
             <div class="course-card-footer"><span>{{course.studentCount || 0}} students</span>
-              <button *ngIf="currentUser.role === 'student' && !course.isEnrolled" class="row-action" (click)="enrol(course)">Enrol →</button>
-              <button *ngIf="currentUser.role !== 'student' || course.isEnrolled" class="row-action" (click)="selectCourse(course)">Open course →</button>
+              <button *ngIf="currentUser.role !== 'student'" class="row-action" (click)="selectCourse(course)">Open course →</button>
               <button *ngIf="currentUser.role === 'admin'" class="delete-course" (click)="removeCourse(course)" aria-label="Delete course">×</button>
             </div>
           </div>
@@ -252,10 +255,9 @@
           <div class="assignment-due"><small>DUE DATE</small><strong>{{assignment.dueAt ? (assignment.dueAt | date:'MMM d, y') : 'Not set'}}</strong></div>
           <ng-container *ngIf="currentUser.role === 'student'">
             <span class="submission-status" *ngIf="submissionFor(assignment._id) as submission">{{submission.grade === undefined ? 'Submitted' : 'Graded · ' + submission.grade + '%'}}</span>
-            <button class="primary-button compact-button" *ngIf="!submissionFor(assignment._id)" (click)="openSubmission(assignment)">Submit work</button>
-            <button class="outline-button compact-button" *ngIf="submissionFor(assignment._id)" (click)="viewGrade(assignment)">View result</button>
+            <button class="outline-button compact-button" (click)="openAssignmentDetails(assignment)">View details</button>
           </ng-container>
-          <button *ngIf="currentUser.role !== 'student'" class="outline-button compact-button" (click)="loadSubmissions(assignment)">Review work</button>
+          <div *ngIf="currentUser.role !== 'student'" class="assignment-row-actions"><button class="outline-button compact-button" (click)="loadSubmissions(assignment)">Review work</button><button class="outline-button compact-button" (click)="openAssignmentEdit(assignment)">Edit</button><button class="delete-course" (click)="deleteAssignment(assignment)" [attr.aria-label]="'Delete ' + assignment.title">×</button></div>
         </article>
         <div class="empty-state list-empty" *ngIf="!filteredAssignments.length"><span>◷</span><strong>{{search ? 'No matching assignments' : 'Nothing due right now'}}</strong><small>Published assignments for your courses appear here.</small></div>
       </div>
@@ -263,7 +265,7 @@
         <div class="section-heading"><div><div class="eyebrow">GRADING</div><h2>{{reviewingAssignment.title}}</h2></div><button class="icon-button" (click)="reviewingAssignment = null" aria-label="Close grading">×</button></div>
         <article class="review-row" *ngFor="let submission of submissionsForReview">
           <div class="review-student"><span class="user-avatar">{{submission.student?.name?.slice(0, 1) || 'S'}}</span><span><strong>{{submission.student?.name}}</strong><small>{{submission.submittedAt | date:'medium'}}</small></span></div>
-          <p>{{submission.text || submission.fileUrl || 'No response text'}}</p>
+          <p>{{submission.text || submission.fileUrl || (submission.file ? submission.file.name : 'No response text')}}</p><a *ngIf="submission.file" [href]="submission.file.data" [download]="submission.file.name">Download submitted file</a>
           <div class="grade-controls"><label>Grade<input type="number" min="0" max="100" [(ngModel)]="submission.gradeDraft"></label><label>Feedback<input [(ngModel)]="submission.feedbackDraft"></label><button class="primary-button compact-button" (click)="gradeSubmission(submission)">Save grade</button></div>
         </article>
         <div class="empty-state compact-empty" *ngIf="!submissionsForReview.length"><small>No student submissions for this assignment yet.</small></div>
@@ -271,23 +273,29 @@
     </section>
 
     <section *ngIf="page === 'admin' && currentUser.role === 'admin'" class="admin-panel glass-card">
-      <div class="section-heading admin-title"><div><div class="eyebrow">ADMINISTRATOR CONSOLE</div><h2>Manage ILMARA data</h2><p>Create and maintain course/class records, teacher assignments, timetables, and user roles.</p></div></div>
+      <div class="section-heading admin-title"><div><div class="eyebrow">{{t('administratorConsole')}}</div><h2>{{t('manageData')}}</h2><p>{{t('manageDataSubtitle')}}</p></div></div>
       <div class="admin-tabs" role="tablist" aria-label="Administration sections">
-        <button role="tab" [attr.aria-selected]="adminSection === 'courses'" [class.active]="adminSection === 'courses'" (click)="setAdminSection('courses')">Courses & classes</button>
-        <button role="tab" [attr.aria-selected]="adminSection === 'timetable'" [class.active]="adminSection === 'timetable'" (click)="setAdminSection('timetable')">Timetable</button>
-        <button role="tab" [attr.aria-selected]="adminSection === 'continuity'" [class.active]="adminSection === 'continuity'" (click)="setAdminSection('continuity')">Campus continuity</button>
-        <button role="tab" [attr.aria-selected]="adminSection === 'users'" [class.active]="adminSection === 'users'" (click)="setAdminSection('users')">Users & roles</button>
+        <button role="tab" [attr.aria-selected]="adminSection === 'courses'" [class.active]="adminSection === 'courses'" (click)="setAdminSection('courses')">{{t('coursesAndClasses')}}</button>
+        <button role="tab" [attr.aria-selected]="adminSection === 'timetable'" [class.active]="adminSection === 'timetable'" (click)="setAdminSection('timetable')">{{t('timetableTab')}}</button>
+        <button role="tab" [attr.aria-selected]="adminSection === 'continuity'" [class.active]="adminSection === 'continuity'" (click)="setAdminSection('continuity')">{{t('continuityTab')}}</button>
+        <button role="tab" [attr.aria-selected]="adminSection === 'users'" [class.active]="adminSection === 'users'" (click)="setAdminSection('users')">{{t('usersAndRoles')}}</button>
       </div>
 
       <section *ngIf="adminSection === 'courses'" class="admin-section">
-        <div class="section-heading listing-heading"><div><div class="eyebrow">COURSE CATALOGUE</div><h2>Courses and class groups</h2><p>Assign teachers to courses and their class groups. Students stay balanced across assigned classes.</p></div><button class="primary-button" (click)="openCourseForm()">＋ Create course</button></div>
+        <div class="section-heading listing-heading"><div><div class="eyebrow">COURSE CATALOGUE</div><h2>Courses and class groups</h2><p>Assign lecturers to courses and their class groups. Students stay balanced across assigned classes.</p></div><div class="form-actions"><button class="primary-button" (click)="openCourseForm()">＋ Create course</button></div></div>
         <section class="course-form-panel" *ngIf="showCourseForm">
           <div class="section-heading"><div><div class="eyebrow">{{editingCourse ? 'UPDATE RECORD' : 'NEW RECORD'}}</div><h2>{{editingCourse ? 'Edit course and classes' : 'Create course and classes'}}</h2></div><button class="icon-button" (click)="showCourseForm = false" aria-label="Close form">×</button></div>
           <form (ngSubmit)="saveCourse()">
-            <div class="form-grid"><label class="field-label">Course title<input name="adminCourseTitle" [(ngModel)]="courseForm.title" required></label><label class="field-label">Course code<input name="adminCourseCode" [(ngModel)]="courseForm.code" required></label><label class="field-label form-wide">Description<textarea name="adminCourseDescription" [(ngModel)]="courseForm.description" rows="2"></textarea></label></div>
-            <label class="field-label lecturer-select">Assign teachers and class groups <small>Each selected teacher leads a class; existing students are rebalanced if assignments change.</small>
+            <div class="form-grid"><label class="field-label">Course title<input name="adminCourseTitle" [(ngModel)]="courseForm.title" required></label><label class="field-label">Course code<input name="adminCourseCode" [(ngModel)]="courseForm.code" [attr.pattern]="editingCourse && courseForm.code === editingCourse.code ? null : courseCodePattern" required><small>Use 3 letters followed by 6 digits (for example, DIT123456).</small></label><label class="field-label">Diploma/program<input name="adminCourseDiploma" [(ngModel)]="courseForm.diploma" maxlength="120"></label><label class="field-label form-wide">Description<textarea name="adminCourseDescription" [(ngModel)]="courseForm.description" rows="2"></textarea></label></div>
+            <section class="text-resource-editor">
+              <div class="section-heading"><div><div class="eyebrow">{{t('textResources')}}</div><h3>{{t('addResource')}}</h3></div></div>
+              <article class="text-resource-item" *ngFor="let resource of courseForm.textResources || []; let resourceIndex = index"><div><strong>{{resource.title}}</strong><p>{{resource.content}}</p></div><button type="button" class="delete-course" (click)="removeTextResource(resourceIndex)" [attr.aria-label]="'Remove ' + resource.title">×</button></article>
+              <div class="form-grid"><label class="field-label">Resource title<input name="adminTextResourceTitle" [(ngModel)]="textResourceDraft.title" maxlength="120"></label><label class="field-label form-wide">Text content<textarea name="adminTextResourceContent" [(ngModel)]="textResourceDraft.content" rows="4" maxlength="10000"></textarea></label></div>
+              <button type="button" class="outline-button compact-button" (click)="addTextResource()">＋ {{t('addResource')}}</button>
+            </section>
+            <label class="field-label lecturer-select">Assign lecturers and class groups <small>Each selected lecturer leads a class; existing students are rebalanced if assignments change.</small>
               <select name="adminCourseLecturers" [(ngModel)]="courseForm.lecturers" (ngModelChange)="onCourseTeachersChange()" multiple size="4"><option *ngFor="let lecturer of lecturerOptions" [ngValue]="lecturer._id">{{lecturer.name}} · {{lecturer.email}}</option></select>
-              <small *ngIf="!lecturerOptions.length">No teacher accounts found. Set a user to Teacher under Users & roles first.</small>
+              <small *ngIf="!lecturerOptions.length">No lecturer accounts found. Set a user to Lecturer under Users & roles first.</small>
             </label>
             <div class="class-assignment-editor" *ngIf="assignedCourseTeachers.length">
               <div class="class-editor-row" *ngFor="let lecturer of assignedCourseTeachers"><span class="teacher-avatar">{{lecturer.name.slice(0, 1)}}</span><span class="class-editor-teacher"><strong>{{lecturer.name}}</strong><small>{{lecturer.email}}</small></span><label class="field-label">Class name<input [name]="'className_' + lecturer._id" [(ngModel)]="courseForm.classNames![lecturer._id]" maxlength="40" required></label></div>
@@ -295,23 +303,36 @@
             <div class="form-actions"><button class="primary-button">{{editingCourse ? 'Save course and classes' : 'Create course'}}</button><button type="button" class="outline-button" (click)="showCourseForm = false">Cancel</button></div>
           </form>
         </section>
+        <section class="course-form-panel" *ngIf="rosterCourse">
+          <div class="section-heading"><div><div class="eyebrow">ADMINISTRATOR ROSTER</div><h2>{{rosterCourse.title}}</h2><p>{{rosterCourse.code}} · Assign students to the correct lecturer and class.</p></div><button type="button" class="icon-button" (click)="closeRoster()" aria-label="Close roster">×</button></div>
+          <div class="student-roster-grid">
+            <article class="student-roster-row" *ngFor="let student of users" [hidden]="student.role !== 'student'">
+              <span class="table-user"><span class="user-avatar">{{student.name.slice(0, 1)}}</span><span><strong>{{student.name}}</strong><small>{{student.email}}</small></span></span>
+              <select [name]="'roster_' + (student._id || student.id)" [(ngModel)]="rosterAssignments[student._id || student.id || '']">
+                <option [ngValue]="''">Not enrolled</option>
+                <option *ngFor="let lecturer of rosterCourse.classGroups || []" [ngValue]="lecturer.lecturer.id">{{lecturer.name}} · {{lecturer.lecturer.name}}</option>
+              </select>
+            </article>
+          </div>
+          <div class="form-actions"><button class="primary-button" type="button" (click)="saveRoster()">Save student roster</button><button class="outline-button" type="button" (click)="closeRoster()">Cancel</button></div>
+        </section>
         <div class="admin-course-list">
           <article class="admin-course-row" *ngFor="let course of adminCourses">
-            <div class="admin-course-overview"><span class="course-code">{{course.code}}</span><div><h3>{{course.title}}</h3><p>{{course.description || 'No description'}}</p></div><span class="admin-course-count">{{course.studentCount || 0}} students</span><div class="admin-row-actions"><button class="outline-button compact-button" (click)="openCourseForm(course)">Edit</button><button class="delete-course" (click)="removeCourse(course)" aria-label="Delete {{course.code}}">×</button></div></div>
-            <div class="admin-class-groups"><span class="eyebrow">ASSIGNED CLASSES</span><div class="class-group-chips" *ngIf="course.classGroups?.length; else noAssignedClasses"><span class="class-group-chip" *ngFor="let group of course.classGroups"><strong>{{group.name}}</strong><small>{{group.lecturer.name}} · {{group.studentCount}} students</small></span></div><ng-template #noAssignedClasses><p class="muted">No class groups. Edit course to assign a teacher.</p></ng-template></div>
+            <div class="admin-course-overview"><span class="course-code">{{course.code}}</span><div><h3>{{course.title}}</h3><p>{{course.diploma ? course.diploma + ' · ' : ''}}{{course.description || 'No description'}}</p></div><span class="admin-course-count">{{course.studentCount || 0}} students</span><div class="admin-row-actions"><button class="outline-button compact-button" (click)="openRoster(course)">Manage students</button><button class="outline-button compact-button" (click)="openCourseForm(course)">Edit</button><button class="delete-course" (click)="removeCourse(course)" aria-label="Delete {{course.code}}">×</button></div></div>
+            <div class="admin-class-groups"><span class="eyebrow">ASSIGNED CLASSES</span><div class="class-group-chips" *ngIf="course.classGroups?.length; else noAssignedClasses"><span class="class-group-chip" *ngFor="let group of course.classGroups"><strong>{{group.name}}</strong><small>{{group.lecturer.name}} · {{group.studentCount}} students</small></span></div><ng-template #noAssignedClasses><p class="muted">No class groups. Edit course to assign a lecturer.</p></ng-template></div>
           </article>
-          <div class="empty-state list-empty" *ngIf="!adminCourses.length"><strong>No course records yet</strong><small>Create the first course and assign its class teachers.</small></div>
+          <div class="empty-state list-empty" *ngIf="!adminCourses.length"><strong>No course records yet</strong><small>Create the first course and assign its class lecturers.</small></div>
         </div>
       </section>
 
       <section *ngIf="adminSection === 'timetable'" class="admin-section">
-        <div class="section-heading listing-heading"><div><div class="eyebrow">WEEKLY CLASS SCHEDULE</div><h2>Calendar and periods</h2><p>Recurring weekly schedule. Overlapping room or teacher bookings are blocked.</p></div></div>
+        <div class="section-heading listing-heading"><div><div class="eyebrow">WEEKLY CLASS SCHEDULE</div><h2>Calendar and periods</h2><p>Recurring weekly schedule. Overlapping room or lecturer bookings are blocked.</p></div><button class="outline-button" type="button" (click)="createExampleTimetable()" [disabled]="exampleTimetableBusy">{{exampleTimetableBusy ? 'Creating timetable…' : 'Create example timetable'}}</button></div>
         <section class="course-form-panel timetable-form-panel">
           <div class="section-heading"><div><div class="eyebrow">{{editingTimetable ? 'EDIT SCHEDULE' : 'ADD TO CALENDAR'}}</div><h2>{{editingTimetable ? 'Edit timetable entry' : 'Create timetable entry'}}</h2></div><button *ngIf="editingTimetable" class="outline-button compact-button" (click)="cancelTimetableEdit()">Cancel edit</button></div>
           <form (ngSubmit)="saveTimetableEntry()">
             <div class="form-grid timetable-form-grid">
               <label class="field-label">Course<select name="scheduleCourse" [(ngModel)]="timetableForm.course" (ngModelChange)="timetableForm.lecturer = ''" required><option value="">Select a course</option><option *ngFor="let course of timetableCourses" [value]="course._id">{{course.code}} · {{course.title}}</option></select></label>
-              <label class="field-label">Class and teacher<select name="scheduleTeacher" [(ngModel)]="timetableForm.lecturer" required><option value="">Select assigned class</option><option *ngFor="let teacher of selectedCourseTeachers" [value]="teacher._id">{{teacher.name}}</option></select></label>
+              <label class="field-label">Class and lecturer<select name="scheduleTeacher" [(ngModel)]="timetableForm.lecturer" required><option value="">Select assigned class</option><option *ngFor="let lecturer of selectedCourseTeachers" [value]="lecturer._id">{{lecturer.name}}</option></select></label>
               <label class="field-label">Day<select name="scheduleDay" [(ngModel)]="timetableForm.dayOfWeek" required><option *ngFor="let day of weekdays; let index = index" [ngValue]="index">{{day}}</option></select></label>
               <label class="field-label">Period<input name="schedulePeriod" [(ngModel)]="timetableForm.period" placeholder="e.g. Period 1" maxlength="40" required></label>
               <label class="field-label">Start time<input type="time" name="scheduleStart" [(ngModel)]="timetableForm.startTime" required></label>
@@ -335,22 +356,31 @@
       </section>
 
       <section *ngIf="adminSection === 'continuity'" class="admin-section">
-        <div class="section-heading listing-heading"><div><div class="eyebrow">MALAYSIA CAMPUS CONTINUITY</div><h2>Disruption notices</h2><p>Publish a verified university update for a course. Link official Malaysian information where relevant; this page does not itself declare an official closure.</p></div></div>
+        <div class="section-heading listing-heading"><div><div class="eyebrow">MALAYSIA CAMPUS CONTINUITY</div><h2>Disruption notices</h2>        <p>Publish an authorised university class update for a course. Link clearly attributed Malaysian flood or weather information where relevant; this prototype does not fetch or verify live information and does not declare closures.</p></div></div>
         <section class="course-form-panel">
           <div class="section-heading"><div><div class="eyebrow">ADMINISTRATOR NOTICE</div><h2>Publish a class update</h2></div></div>
           <form (ngSubmit)="publishCampusAlert()">
             <div class="form-grid">
+              <label class="field-label">Notice type<select name="alertType" [(ngModel)]="campusAlertForm.alertType" (ngModelChange)="onAlertTypeChange()" required><option value="class_switch">Class switching live notice</option><option value="external">External alert</option><option value="general">General continuity notice</option></select></label>
+              <label class="field-label form-wide class-target-select" *ngIf="campusAlertForm.alertType === 'class_switch'">Affected classes<select name="alertClasses" multiple size="3" [(ngModel)]="campusAlertForm.classIds" required><option *ngFor="let group of selectedAlertCourse?.classGroups || []" [ngValue]="group.id">{{group.name}} Â· {{group.lecturer.name}} Â· {{group.studentCount}} students</option></select><small>Only students in the selected classes and their assigned lecturers receive this live notice.</small></label>
               <label class="field-label">Affected course<select name="alertCourse" [(ngModel)]="campusAlertForm.course" required><option value="">Select course</option><option *ngFor="let course of adminCourses" [value]="course._id">{{course.code}} · {{course.title}}</option></select></label>
               <label class="field-label">Notice title<input name="alertTitle" [(ngModel)]="campusAlertForm.title" maxlength="120" placeholder="e.g. Temporary online class arrangement" required></label>
               <label class="field-label form-wide">University update<textarea name="alertMessage" [(ngModel)]="campusAlertForm.message" rows="3" maxlength="2000" placeholder="State what students should do and when the update applies." required></textarea></label>
-              <label class="field-label form-wide">Official information link (optional)<input name="alertSource" type="url" [(ngModel)]="campusAlertForm.sourceUrl" placeholder="https://publicinfobanjir.water.gov.my/"><small>HTTPS links only. Use official sources where relevant; staff confirm all timetable or class changes.</small></label>
+              <label class="field-label">Information source<select name="alertSourceProvider" [(ngModel)]="campusAlertForm.sourceProvider"><option value="none">No external source</option><option value="public_infobanjir">Public InfoBanjir</option><option value="metmalaysia">METMalaysia</option><option value="other_official">Other official Malaysian source</option></select></label>
+              <label class="field-label form-wide" *ngIf="campusAlertForm.sourceProvider && campusAlertForm.sourceProvider !== 'none'">Official source link<input name="alertSource" type="url" [(ngModel)]="campusAlertForm.sourceUrl" [placeholder]="campusAlertForm.sourceProvider === 'public_infobanjir' ? 'https://publicinfobanjir.water.gov.my/' : campusAlertForm.sourceProvider === 'metmalaysia' ? 'https://www.met.gov.my/en/' : 'https://official-agency.gov.my/'"><small>Use HTTPS. The university administrator confirms and issues the actual class update; linked agencies are sources, not automatic alerts.</small></label>
+              <label class="field-label form-wide" *ngIf="campusAlertForm.sourceProvider === 'other_official'">Source name<input name="alertSourceName" [(ngModel)]="campusAlertForm.sourceName" maxlength="120" placeholder="Name of the official agency or portal" required></label>
             </div>
             <div class="form-actions"><button class="primary-button">Publish live update</button></div>
           </form>
         </section>
+        <section class="live-notice-preview" *ngIf="campusAlertForm.alertType === 'class_switch' && selectedAlertClasses.length">
+          <div class="live-notice-heading"><div><div class="eyebrow">LIVE NOTICE PREVIEW</div><h3>Shown to selected students and lecturers</h3></div><span class="socket-badge">Socket.IO</span></div>
+          <article class="notice-preview-card"><span class="eyebrow">ILMARA Â· UNIVERSITY UPDATE</span><h3>{{campusAlertForm.title || 'Class continuity update'}} Â· {{selectedAlertCourse?.code || 'Selected course'}}</h3><p>{{campusAlertForm.message || 'State what students should do and when the update applies.'}}</p><div class="notice-recipient-chips"><span class="notice-recipient-chip">Students Â· {{selectedAlertStudentCount}} selected</span><span class="notice-recipient-chip">Lecturers Â· {{selectedAlertClasses.length}} selected classes</span></div></article>
+          <small>In a connected product, publishing updates the timetable and sends a live notice to authorized course members.</small>
+        </section>
         <div class="continuity-alert-list">
           <article class="continuity-alert glass-card" *ngFor="let alert of campusAlerts">
-            <div><span class="course-code">{{alert.course.code}}</span><span class="continuity-status">{{alert.status === 'active' ? 'ACTIVE' : 'RESOLVED'}}</span><h3>{{alert.title}}</h3><p>{{alert.message}}</p><small>{{alert.createdAt | date:'medium'}} · {{alert.author?.name || 'Administrator'}}</small><p><a *ngIf="alert.sourceUrl" [href]="alert.sourceUrl" target="_blank" rel="noopener noreferrer">Open official source ↗</a></p></div>
+            <div><span class="course-code">{{alert.course.code}}</span><span class="continuity-status">{{alert.status === 'active' ? 'ACTIVE' : 'RESOLVED'}}</span><h3>{{alert.title}}</h3><p>{{alert.message}}</p><small>{{alert.createdAt | date:'medium'}} · {{alert.author?.name || 'Administrator'}}</small><p><a *ngIf="alert.sourceUrl" [href]="alert.sourceUrl" target="_blank" rel="noopener noreferrer">Source: {{alert.sourceName || 'Official Malaysian source'}} ↗</a></p></div>
             <button class="outline-button compact-button" (click)="resolveCampusAlert(alert)">{{alert.status === 'active' ? 'Mark resolved' : 'Reopen'}}</button>
           </article>
           <div class="empty-state list-empty" *ngIf="!campusAlerts.length"><strong>No continuity notices yet</strong><small>Published notices for your courses will appear here.</small></div>
@@ -358,7 +388,7 @@
       </section>
 
       <section *ngIf="adminSection === 'users'" class="admin-section">
-        <div class="section-heading listing-heading"><div><div class="eyebrow">PRIVATE ADMINISTRATION</div><h2>University accounts</h2><p>Create student, teacher, and administrator accounts here. Public registration remains student-only.</p></div><button class="primary-button" (click)="showUserForm = !showUserForm">{{showUserForm ? 'Cancel' : '＋ Add user'}}</button></div>
+        <div class="section-heading listing-heading"><div><div class="eyebrow">{{t('privateAdministration')}}</div><h2>{{t('universityAccounts')}}</h2><p>{{t('universityAccountsSubtitle')}}</p></div><button class="primary-button" (click)="showUserForm = !showUserForm">{{showUserForm ? t('cancel') : t('addUser')}}</button></div>
         <section class="course-form-panel" *ngIf="showUserForm">
           <div class="section-heading"><div><div class="eyebrow">NEW ACCOUNT</div><h2>Add a university user</h2></div></div>
           <form (ngSubmit)="createUser()">
@@ -366,7 +396,7 @@
               <label class="field-label">Full name<input name="newUserName" [(ngModel)]="userForm.name" maxlength="100" required></label>
               <label class="field-label">University email<input name="newUserEmail" type="email" [(ngModel)]="userForm.email" [attr.pattern]="universityEmailPattern" placeholder="name@ilmara.edu.my" required><small>Use an @ilmara.edu.my address.</small></label>
               <label class="field-label">Initial password<input name="newUserPassword" type="password" [(ngModel)]="userForm.password" minlength="8" [attr.pattern]="passwordPattern" autocomplete="new-password" required><small>At least 8 characters, including uppercase, lowercase, a number, and a symbol.</small></label>
-              <label class="field-label">Role<select name="newUserRole" [(ngModel)]="userForm.role" required><option value="student">Student</option><option value="lecturer">Teacher</option><option value="admin">Administrator</option></select></label>
+              <label class="field-label">Role<select name="newUserRole" [(ngModel)]="userForm.role" required><option value="student">Student</option><option value="lecturer">Lecturer</option><option value="admin">Administrator</option></select></label>
             </div>
             <div class="form-actions"><button class="primary-button">Create user account</button><button type="button" class="outline-button" (click)="showUserForm = false">Cancel</button></div>
           </form>
@@ -390,14 +420,14 @@
           </form>
         </section>
         <div class="user-table">
-          <div class="user-table-head"><span>ACCOUNT</span><span>EMAIL</span><span>ROLE</span><span>ACCESS</span></div>
+          <div class="user-table-head"><span>{{t('account')}}</span><span>{{t('email')}}</span><span>{{t('role')}}</span><span>{{t('access')}}</span></div>
           <article class="user-row" *ngFor="let account of users">
             <span class="table-user"><span class="user-avatar">{{account.name.slice(0, 1)}}</span><strong>{{account.name}}</strong></span><span class="user-email">{{account.email}}</span>
             <span><span class="role-badge" [ngClass]="'role-' + account.role">{{roleLabel(account.role)}}</span></span>
             <div class="user-access-actions">
-              <label class="role-select-label"><span class="visually-hidden">Change role for {{account.name}}</span><select [value]="account.role" (change)="setRole(account, $event)"><option value="student">Student</option><option value="lecturer">Teacher</option><option value="admin">Administrator</option></select></label>
-              <button type="button" class="outline-button compact-button" (click)="openPasswordReset(account)">Set password</button>
-              <button type="button" class="outline-button compact-button" (click)="openAccountEdit(account)">Edit account</button>
+              <label class="role-select-label"><span class="visually-hidden">Change role for {{account.name}}</span><select [value]="account.role" (change)="setRole(account, $event)"><option value="student">Student</option><option value="lecturer">Lecturer</option><option value="admin">Administrator</option></select></label>
+              <button type="button" class="outline-button compact-button" (click)="openPasswordReset(account)">{{t('setPassword')}}</button>
+              <button type="button" class="outline-button compact-button" (click)="openAccountEdit(account)">{{t('editAccount')}}</button>
             </div>
           </article>
           <div class="empty-state list-empty" *ngIf="!users.length"><small>No user accounts found.</small></div>
@@ -422,65 +452,109 @@
 
     <section class="content-panel glass-card course-detail" *ngIf="selected as course">
       <button class="back-link" (click)="selected = null; socket?.disconnect()">← Back to courses</button>
-      <div class="detail-hero"><div><span class="course-code">{{course.code}}</span><h2>{{course.title}}</h2><p>{{course.description}}</p><div class="course-teacher" *ngIf="currentUser.role === 'student' && course.classAssignment"><span class="teacher-avatar">{{course.classAssignment.lecturer.name.slice(0, 1)}}</span><span>Assigned teacher <strong>{{course.classAssignment.lecturer.name}}</strong></span></div></div>
+      <div class="detail-hero"><div><span class="course-code">{{course.code}}</span><h2>{{course.title}}</h2><p>{{course.description}}</p><div class="course-teacher" *ngIf="currentUser.role === 'student' && course.classAssignment"><span class="teacher-avatar">{{course.classAssignment.lecturer.name.slice(0, 1)}}</span><span>Assigned lecturer <strong>{{course.classAssignment.lecturer.name}}</strong></span></div></div>
         <button *ngIf="currentUser.role === 'admin'" class="outline-button" (click)="openCourseForm(course)">Edit course</button>
       </div>
       <section class="continuity-alert-list" *ngIf="alertsForCourse(course._id).length">
-        <article class="continuity-alert" *ngFor="let alert of alertsForCourse(course._id)"><div><span class="continuity-status">{{alert.status === 'active' ? 'ACTIVE CLASS UPDATE' : 'RESOLVED'}}</span><h3>{{alert.title}}</h3><p>{{alert.message}}</p><small>{{alert.createdAt | date:'medium'}}</small><p><a *ngIf="alert.sourceUrl" [href]="alert.sourceUrl" target="_blank" rel="noopener noreferrer">Official information ↗</a></p></div></article>
+        <article class="continuity-alert" *ngFor="let alert of alertsForCourse(course._id)"><div><span class="continuity-status">{{alert.status === 'active' ? 'ACTIVE CLASS UPDATE' : 'RESOLVED'}}</span><h3>{{alert.title}}</h3><p>{{alert.message}}</p><small>{{alert.createdAt | date:'medium'}}</small><p><a *ngIf="alert.sourceUrl" [href]="alert.sourceUrl" target="_blank" rel="noopener noreferrer">Source: {{alert.sourceName || 'Official Malaysian source'}} ↗</a></p></div></article>
+      </section>
+      <section class="text-resources-section">
+        <div class="section-heading"><div><div class="eyebrow">{{t('courseDescription')}}</div><h2>{{t('textResources')}}</h2></div></div>
+        <article class="text-resource-card" *ngFor="let resource of course.textResources || []"><h3>{{resource.title}}</h3><p>{{resource.content}}</p></article>
+        <div class="empty-state compact-empty" *ngIf="!course.textResources?.length"><small>{{t('noResources')}}</small></div>
+      </section>
+      <section class="text-resources-section file-resources-section">
+        <div class="section-heading"><div><div class="eyebrow">COURSE FILES</div><h2>Uploaded resources</h2><p>Download lecturer-provided notes, slides, or reference files.</p></div></div>
+        <article class="text-resource-card file-resource-card" *ngFor="let resource of course.fileResources || []"><h3>{{resource.name}}</h3><p>{{resource.mimeType}} · {{(resource.size / 1024) | number:'1.0-0'}} KB</p><a class="outline-button compact-button" [href]="resource.data" [download]="resource.name">Download file</a></article>
+        <div class="resource-delete-list" *ngIf="currentUser.role !== 'student' && course.fileResources?.length"><button *ngFor="let resource of course.fileResources" type="button" class="outline-button compact-button danger-action" (click)="deleteCourseResource(course, resource)">Delete {{resource.name}}</button></div>
+        <div class="empty-state compact-empty" *ngIf="!course.fileResources?.length"><small>No uploaded resources yet.</small></div>
+        <form *ngIf="currentUser.role !== 'student'" class="detail-form resource-upload-form" (ngSubmit)="uploadCourseResource()">
+          <label class="field-label">Add a file resource<input name="courseResourceFile" type="file" (change)="selectResourceFile($event)" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip,image/*"></label>
+          <small>Maximum file size: 750 KB.</small><p class="inline-alert error-alert" *ngIf="resourceFileError" role="alert">{{resourceFileError}}</p>
+          <button class="primary-button" type="submit">Upload resource</button>
+        </form>
       </section>
       <div class="detail-columns">
         <section class="detail-section">
           <div class="section-heading"><div><div class="eyebrow">COURSEWORK</div><h2>Assignments</h2></div></div>
-          <form *ngIf="currentUser.role !== 'student'" class="detail-form" (ngSubmit)="publishAssignment()"><input name="assignmentTitle" placeholder="Assignment title" [(ngModel)]="assignmentForm.title" required><input name="assignmentInstructions" placeholder="Instructions" [(ngModel)]="assignmentForm.instructions"><label>Due date<input name="assignmentDate" type="date" [(ngModel)]="assignmentForm.dueAt"></label><button class="primary-button">Publish</button></form>
-          <article class="detail-list-row" *ngFor="let assignment of courseAssignments"><div><strong>{{assignment.title}}</strong><small>{{assignment.dueAt ? (assignment.dueAt | date:'mediumDate') : 'No due date'}}<span *ngIf="assignment.instructions"> · {{assignment.instructions}}</span></small></div>
-            <button *ngIf="currentUser.role === 'student' && !submissionFor(assignment._id)" class="row-action" (click)="openSubmission(assignment)">Submit</button><button *ngIf="currentUser.role === 'student' && submissionFor(assignment._id)" class="row-action" (click)="viewGrade(assignment)">View result</button><button *ngIf="currentUser.role !== 'student'" class="row-action" (click)="loadSubmissions(assignment)">Review submissions</button>
+          <form *ngIf="currentUser.role !== 'student'" class="detail-form assignment-create-form" (ngSubmit)="publishAssignment()">
+            <label class="field-label">Assignment title<input name="assignmentTitle" placeholder="Assignment title" [(ngModel)]="assignmentForm.title" maxlength="160" aria-required="true"></label>
+            <label class="field-label">Instructions<textarea name="assignmentInstructions" placeholder="Explain the task and submission requirements" [(ngModel)]="assignmentForm.instructions" rows="3" maxlength="10000"></textarea></label>
+            <label class="field-label">Due date<input name="assignmentDate" type="date" [(ngModel)]="assignmentForm.dueAt"></label>
+            <p class="inline-alert error-alert" *ngIf="assignmentFormError" role="alert">{{assignmentFormError}}</p>
+            <button class="primary-button" type="submit">Publish assignment</button>
+          </form>
+          <form *ngIf="editingAssignment" class="detail-form assignment-create-form" (ngSubmit)="saveAssignmentEdit()">
+            <div class="section-heading"><div><div class="eyebrow">EDIT ASSIGNMENT</div><h3>{{editingAssignment.title}}</h3></div></div>
+            <label class="field-label">Assignment title<input name="editAssignmentTitle" [(ngModel)]="editAssignmentForm.title" maxlength="160" aria-required="true"></label>
+            <label class="field-label">Instructions<textarea name="editAssignmentInstructions" [(ngModel)]="editAssignmentForm.instructions" rows="3" maxlength="10000"></textarea></label>
+            <label class="field-label">Due date<input name="editAssignmentDate" type="date" [(ngModel)]="editAssignmentForm.dueAt"></label>
+            <p class="inline-alert error-alert" *ngIf="assignmentFormError" role="alert">{{assignmentFormError}}</p>
+            <div class="form-actions"><button class="primary-button" type="submit">Save changes</button><button class="outline-button" type="button" (click)="cancelAssignmentEdit()">Cancel</button></div>
+          </form>
+          <article class="detail-list-row" *ngFor="let assignment of courseAssignments"><div><strong>{{assignment.title}}</strong><small>{{assignment.dueAt ? (assignment.dueAt | date:'mediumDate') : 'No due date'}}</small><p *ngIf="assignment.instructions">{{assignment.instructions}}</p></div>
+            <button *ngIf="currentUser.role === 'student'" class="row-action" (click)="openAssignmentDetails(assignment)">View details</button>
+            <div *ngIf="currentUser.role !== 'student'" class="assignment-row-actions"><button class="row-action" (click)="loadSubmissions(assignment)">Review submissions</button><button class="row-action" (click)="openAssignmentEdit(assignment)">Edit</button><button class="row-action danger-action" (click)="deleteAssignment(assignment)">Delete</button></div>
           </article>
           <div class="empty-state compact-empty" *ngIf="!courseAssignments.length"><small>No assignments have been published.</small></div>
         </section>
         <section class="detail-section">
           <div class="section-heading"><div><div class="eyebrow">COURSE COMMUNITY</div><h2>Announcements</h2></div></div>
-          <form *ngIf="currentUser.role !== 'student'" class="detail-form announcement-form" (ngSubmit)="publishAnnouncement()"><input name="announcementTitle" placeholder="Announcement title" [(ngModel)]="announcementForm.title" required><textarea name="announcementBody" placeholder="Share an update with the class" [(ngModel)]="announcementForm.body" rows="2"></textarea><button class="primary-button">Post announcement</button></form>
-          <article class="detail-list-row" *ngFor="let announcement of courseAnnouncements"><div><strong>{{announcement.title}}</strong><small>{{announcement.createdAt | date:'mediumDate'}} · {{announcement.author?.name}}</small><p>{{announcement.body}}</p></div></article>
+          <form *ngIf="currentUser.role !== 'student'" class="detail-form announcement-form" (ngSubmit)="publishAnnouncement()"><input name="announcementTitle" placeholder="Announcement title" [(ngModel)]="announcementForm.title" maxlength="160" required><textarea name="announcementBody" placeholder="Share an update with the class" [(ngModel)]="announcementForm.body" rows="2" maxlength="10000"></textarea><button class="primary-button">Post announcement</button></form>
+          <form *ngIf="editingAnnouncement" class="detail-form announcement-form" (ngSubmit)="saveAnnouncementEdit()">
+            <div class="section-heading"><div><div class="eyebrow">EDIT ANNOUNCEMENT</div><h3>{{editingAnnouncement.title}}</h3></div></div>
+            <input name="editAnnouncementTitle" placeholder="Announcement title" [(ngModel)]="editAnnouncementForm.title" maxlength="160" required>
+            <textarea name="editAnnouncementBody" [(ngModel)]="editAnnouncementForm.body" rows="3" maxlength="10000"></textarea>
+            <div class="form-actions"><button class="primary-button" type="submit">Save changes</button><button class="outline-button" type="button" (click)="cancelAnnouncementEdit()">Cancel</button></div>
+          </form>
+          <article class="detail-list-row" *ngFor="let announcement of courseAnnouncements"><div><strong>{{announcement.title}}</strong><small>{{announcement.createdAt | date:'mediumDate'}} · {{announcement.author?.name}}</small><p>{{announcement.body}}</p></div><div class="assignment-row-actions" *ngIf="canManageAnnouncement(announcement)"><button class="row-action" (click)="openAnnouncementEdit(announcement)">Edit</button><button class="row-action danger-action" (click)="deleteAnnouncement(announcement)">Delete</button></div></article>
           <div class="empty-state compact-empty" *ngIf="!courseAnnouncements.length"><small>No announcements have been posted.</small></div>
         </section>
       </div>
       <section class="chat-section">
         <div class="section-heading"><div><div class="eyebrow">LIVE COURSE SPACE</div><h2>Course chat</h2><p>Messages are visible to people with access to this course.</p></div><span class="status-badge"><i class="status-dot"></i>Live</span></div>
         <div class="chat-messages">
-          <article *ngFor="let chatMessage of chatMessages"><span class="user-avatar">{{chatMessage.sender?.name?.slice(0, 1) || 'I'}}</span><div><strong>{{chatMessage.sender?.name || 'Course member'}}</strong><small>{{chatMessage.createdAt | date:'shortTime'}}</small><p>{{chatMessage.text}}</p></div></article>
+          <article *ngFor="let chatMessage of chatMessages"><span class="user-avatar">{{chatMessage.sender?.name?.slice(0, 1) || 'I'}}</span><div><strong>{{chatMessage.sender?.name || 'Course member'}}</strong><small><span *ngIf="chatMessage.isTopic">TOPIC · </span>{{chatMessage.createdAt | date:'shortTime'}}</small><p *ngIf="editingChatMessage !== chatMessage">{{chatMessage.text}}</p><form *ngIf="editingChatMessage === chatMessage" (ngSubmit)="saveChatEdit()"><textarea name="editChatText" [(ngModel)]="editChatText" rows="3" maxlength="2000"></textarea><div class="form-actions"><button class="primary-button compact-button" type="submit">Save</button><button class="outline-button compact-button" type="button" (click)="cancelChatEdit()">Cancel</button></div></form></div><div class="chat-message-actions" *ngIf="canManageChatMessage(chatMessage)"><button class="row-action" type="button" (click)="openChatEdit(chatMessage)">Edit</button><button class="row-action danger-action" type="button" (click)="deleteChatMessage(chatMessage)">Delete</button></div></article>
           <div class="empty-state compact-empty" *ngIf="!chatMessages.length"><small>Start a conversation with your course community.</small></div>
         </div>
         <div class="chat-compose"><input [(ngModel)]="chatText" name="chatMessage" placeholder="Write a message…" (keyup.enter)="sendChat()"><button class="primary-button" (click)="sendChat()">Send <span>→</span></button></div>
+        <div class="chat-compose chat-topic-compose" *ngIf="currentUser.role !== 'student'"><input [(ngModel)]="chatTopicText" name="chatTopicText" placeholder="Post a course chat topic…" maxlength="2000" (keyup.enter)="publishChatTopic()"><button class="outline-button" type="button" (click)="publishChatTopic()">Post topic</button></div>
       </section>
     </section>
 
-    <footer class="app-footer"><span class="footer-brand">ILMARA</span><span>Learning, teaching, and community — together.</span><button (click)="openAi()">Powered by <strong>ILMARA AI</strong> ✧</button></footer>
+    <footer class="app-footer"><span class="footer-brand">ILMARA</span><span>Empowering Your University Learning Journey.</span></footer>
     </main>
   </div>
 
-  <button *ngIf="user && !aiOpen" class="floating-ai" (click)="openAi()" aria-label="Open AI study assistant"><span>✧</span><small>Ask AI</small></button>
-
-  <div class="ai-backdrop" *ngIf="aiOpen" (click)="aiOpen = false"></div>
-  <aside class="ai-drawer" [class.ai-visible]="aiOpen" [attr.aria-hidden]="!aiOpen">
-    <div class="ai-header"><div class="ai-brand"><span class="ai-orb">✧</span><span><strong>ILMARA AI</strong><small>YOUR LEARNING COMPANION</small></span></div><button class="icon-button" (click)="aiOpen = false" aria-label="Close AI assistant">×</button></div>
-    <div class="ai-intro"><span class="eyebrow">STUDY SMARTER</span><h2>What can I help with?</h2><p>Ask for study guidance, explain a concept, or plan your workload.</p></div>
-    <div class="ai-suggestions" *ngIf="!aiMessages.length"><button (click)="aiPrompt = 'Help me make a study plan for this week.'">✧ Make a study plan</button><button (click)="aiPrompt = 'How can I break down a challenging assignment?'">↗ Break down an assignment</button><button (click)="aiPrompt = 'Share a few techniques for focused studying.'">◷ Focused study tips</button></div>
-    <div class="ai-conversation">
-      <div class="ai-welcome-message" *ngIf="!aiMessages.length"><span class="ai-orb">✧</span><p>Hi {{firstName}}! I can help you study, plan, and explore ideas. What are you working on?</p></div>
-      <article class="ai-message" *ngFor="let item of aiMessages" [class.user-message]="item.role === 'user'"><span class="ai-orb" *ngIf="item.role === 'model'">✧</span><p>{{item.text}}</p></article>
-      <div class="ai-thinking" *ngIf="aiBusy"><span></span><span></span><span></span> Thinking…</div>
-      <div *ngIf="aiError" class="inline-alert error-alert ai-error">{{aiError}}</div>
-    </div>
-    <form class="ai-compose" (ngSubmit)="sendAiMessage()"><textarea name="aiPrompt" [(ngModel)]="aiPrompt" placeholder="Ask anything about learning…" rows="2" maxlength="4000" [disabled]="aiBusy"></textarea><div><small>AI responses may need verification. Prompts are sent to Google Gemini when configured.</small><button class="primary-button" [disabled]="aiBusy || !aiPrompt.trim()">Send <span>↑</span></button></div></form>
-    <div class="ai-disclaimer">ILMARA AI can make mistakes. Don’t share sensitive personal information.</div>
-  </aside>
 
   <div class="modal-backdrop" *ngIf="showSubmissionForm" (click)="showSubmissionForm = false">
     <form class="submission-modal glass-card" (ngSubmit)="submitAssignment()" (click)="$event.stopPropagation()">
       <div class="section-heading"><div><div class="eyebrow">ASSIGNMENT SUBMISSION</div><h2>{{submissionAssignment?.title}}</h2></div><button type="button" class="icon-button" (click)="showSubmissionForm = false" aria-label="Close">×</button></div>
       <p class="modal-course">{{submissionAssignment ? assignmentCourseCode(submissionAssignment) : ''}} · {{submissionAssignment ? assignmentCourseTitle(submissionAssignment) : ''}}</p>
-      <label class="field-label">Your work<textarea name="submissionText" [(ngModel)]="submissionForm.text" rows="8" placeholder="Write your response or paste a shareable file link…" required></textarea></label>
-      <div class="form-actions"><button class="primary-button" [disabled]="!submissionForm.text?.trim()">Submit assignment</button><button type="button" class="outline-button" (click)="showSubmissionForm = false">Cancel</button></div>
+      <p class="submission-instructions" *ngIf="submissionAssignment?.instructions">{{submissionAssignment?.instructions}}</p>
+      <p class="submission-due">Due: {{submissionAssignment?.dueAt ? (submissionAssignment?.dueAt | date:'medium') : 'No due date set'}}</p>
+      <label class="field-label">Your work<textarea name="submissionText" [(ngModel)]="submissionForm.text" rows="8" maxlength="10000" placeholder="Write your response (optional when attaching a file)…"></textarea></label>
+      <label class="field-label">Attach a file<input name="submissionFile" type="file" (change)="selectSubmissionFile($event)" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip,image/*"></label><small>Maximum file size: 750 KB.</small>
+      <p class="inline-alert error-alert" *ngIf="submissionError" role="alert">{{submissionError}}</p>
+      <div class="form-actions"><button class="primary-button" type="submit">Submit assignment</button><button type="button" class="outline-button" (click)="showSubmissionForm = false">Cancel</button></div>
     </form>
+  </div>
+
+  <div class="modal-backdrop" *ngIf="assignmentDetails" (click)="closeAssignmentDetails()">
+    <section class="submission-modal glass-card" role="dialog" aria-modal="true" aria-labelledby="assignment-detail-title" (click)="$event.stopPropagation()">
+      <div class="section-heading"><div><div class="eyebrow">ASSIGNMENT DETAILS</div><h2 id="assignment-detail-title">{{assignmentDetails.title}}</h2></div><button type="button" class="icon-button" (click)="closeAssignmentDetails()" aria-label="Close assignment details">×</button></div>
+      <p class="modal-course">{{assignmentCourseCode(assignmentDetails)}} · {{assignmentCourseTitle(assignmentDetails)}}</p>
+      <p class="assignment-detail-instructions">{{assignmentDetails.instructions || 'No additional instructions provided.'}}</p>
+      <p class="submission-due">Due: {{assignmentDetails.dueAt ? (assignmentDetails.dueAt | date:'medium') : 'No due date set'}}</p>
+      <div class="form-actions" *ngIf="!submissionFor(assignmentDetails._id)">
+        <button class="primary-button" (click)="openSubmission(assignmentDetails)">Submit work</button>
+        <button class="outline-button" (click)="closeAssignmentDetails()">Close</button>
+      </div>
+      <div class="form-actions" *ngIf="submissionFor(assignmentDetails._id)">
+        <span class="submission-status">{{submissionFor(assignmentDetails._id)?.grade === undefined ? 'Submission received' : 'Graded · ' + submissionFor(assignmentDetails._id)?.grade + '%'}}</span>
+        <button class="primary-button" (click)="viewAssignmentResult(assignmentDetails)">View result</button>
+        <button class="outline-button" (click)="closeAssignmentDetails()">Close</button>
+      </div>
+    </section>
   </div>
 </div>

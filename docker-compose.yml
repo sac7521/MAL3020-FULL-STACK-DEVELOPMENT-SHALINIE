@@ -1,22 +1,38 @@
 services:
+  mongo:
+    image: mongo:7
+    volumes:
+      - ilmara-mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
   api:
     build:
       context: .
       dockerfile: server/Dockerfile
     environment:
-      PORT: 3000
-      MONGO_URI: mongodb://host.docker.internal:27017/ilmara
+      PORT: 4301
+      MONGO_URI: mongodb://mongo:27017/ilmara
       JWT_SECRET: ${JWT_SECRET:-replace-this-development-secret}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
-      CLIENT_ORIGIN: http://localhost:8080
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      CLIENT_ORIGIN: http://localhost:4300
+    ports:
+      - "4301:4301"
+    depends_on:
+      mongo:
+        condition: service_healthy
     restart: unless-stopped
+
   web:
     build: .
     ports:
-      - "8080:80"
-      - "4200:80"
-    depends_on: [api]
+      - "4300:80"
+    depends_on:
+      - api
     restart: unless-stopped
+
+volumes:
+  ilmara-mongo-data:

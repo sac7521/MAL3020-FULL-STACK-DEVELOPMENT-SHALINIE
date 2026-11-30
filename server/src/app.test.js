@@ -26,10 +26,10 @@ jest.mock('./models', () => ({
     create: jest.fn(),
     deleteMany: jest.fn(),
   },
-  Assignment: { find: jest.fn(), deleteMany: jest.fn() },
-  Submission: { find: jest.fn(), deleteMany: jest.fn() },
-  Announcement: { find: jest.fn(), deleteMany: jest.fn() },
-  Message: { deleteMany: jest.fn() },
+  Assignment: { find: jest.fn(), findById: jest.fn(), create: jest.fn(), deleteMany: jest.fn() },
+  Submission: { find: jest.fn(), findOneAndUpdate: jest.fn(), deleteMany: jest.fn() },
+  Announcement: { find: jest.fn(), findById: jest.fn(), create: jest.fn(), deleteMany: jest.fn() },
+  Message: { find: jest.fn(), findById: jest.fn(), create: jest.fn(), deleteMany: jest.fn() },
   CampusAlert: { create: jest.fn(), findById: jest.fn(), deleteMany: jest.fn() },
   ActivityLog: { create: jest.fn(), find: jest.fn() },
 }));
@@ -99,6 +99,104 @@ describe('ILMARA API health', () => {
     expect(Course.find).not.toHaveBeenCalled();
   });
 
+  test('records and broadcasts a live activity when an assessment is published', async () => {
+    const jwt = require('jsonwebtoken');
+    const lecturer = { id: 'lecturer-1', name: 'Lecturer', role: 'lecturer' };
+    const course = {
+      id: 'course-1',
+      code: 'BIO101',
+      title: 'Biology',
+      lecturers: [lecturer.id],
+      students: [],
+      classes: [{ lecturer: lecturer.id, students: [] }],
+    };
+    const assignment = { id: 'assessment-1', title: 'Lab report' };
+    const activity = { action: 'assignment.published', summary: 'Published assessment: Lab report' };
+    const emit = jest.fn();
+    const to = jest.fn(() => ({ emit }));
+    User.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(lecturer) });
+    Course.findById.mockResolvedValue(course);
+    Assignment.create.mockResolvedValue(assignment);
+    ActivityLog.create.mockResolvedValue(activity);
+    const token = jwt.sign({ id: lecturer.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
+
+    const response = await request(createApp({ to }))
+      .post('/api/courses/course-1/assignments')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: assignment.title });
+
+    expect(response.status).toBe(201);
+    expect(ActivityLog.create).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'assignment.published',
+      assignmentId: assignment.id,
+      courseCode: course.code,
+      actor: lecturer.id,
+    }));
+    expect(to).toHaveBeenCalledWith(course.id);
+    expect(emit).toHaveBeenCalledWith('activity:new', activity);
+  });
+
+  test('records and broadcasts a live activity when an announcement is posted', async () => {
+    const jwt = require('jsonwebtoken');
+    const lecturer = { id: 'lecturer-1', name: 'Lecturer', role: 'lecturer' };
+    const course = {
+      id: 'course-1',
+      code: 'BIO101',
+      title: 'Biology',
+      lecturers: [lecturer.id],
+      students: [],
+      classes: [{ lecturer: lecturer.id, students: [] }],
+    };
+    const announcement = {
+      id: 'announcement-1',
+      populate: jest.fn().mockResolvedValue({ id: 'announcement-1', title: 'Lab moved' }),
+    };
+    const activity = { action: 'announcement.published', summary: 'Posted announcement: Lab moved' };
+    const emit = jest.fn();
+    const to = jest.fn(() => ({ emit }));
+    User.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(lecturer) });
+    Course.findById.mockResolvedValue(course);
+    Announcement.create.mockResolvedValue(announcement);
+    ActivityLog.create.mockResolvedValue(activity);
+    const token = jwt.sign({ id: lecturer.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
+
+    const response = await request(createApp({ to }))
+      .post('/api/courses/course-1/announcements')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ title: 'Lab moved', body: 'Room 2' });
+
+    expect(response.status).toBe(201);
+    expect(ActivityLog.create).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'announcement.published',
+      announcementId: announcement.id,
+      courseCode: course.code,
+      actor: lecturer.id,
+    }));
+    expect(to).toHaveBeenCalledWith(course.id);
+    expect(emit).toHaveBeenCalledWith('activity:new', activity);
+  });
+
+  test('rejects misleading METMalaysia source attribution', async () => {
+    const jwt = require('jsonwebtoken');
+    const admin = { id: 'admin-1', name: 'Admin', role: 'admin' };
+    User.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(admin) });
+    const token = jwt.sign({ id: admin.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
+
+    const response = await request(app)
+      .post('/api/continuity/alerts')
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        course: 'course-1',
+        title: 'Weather update',
+        message: 'Check the linked source before changing class plans.',
+        sourceProvider: 'metmalaysia',
+        sourceUrl: 'https://example.com/weather',
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toMatch(/METMalaysia.*met.gov.my/i);
+  });
+
   test('persists and broadcasts an audit entry when an administrator publishes an alert', async () => {
     const jwt = require('jsonwebtoken');
     const admin = { id: 'admin-1', name: 'Admin', role: 'admin' };
@@ -116,14 +214,26 @@ describe('ILMARA API health', () => {
       summary: 'Published campus alert: Class update',
     });
     const token = jwt.sign({ id: admin.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
-    const appWithSocket = createApp({ to: jest.fn(() => ({ emit })) });
+    const to = jest.fn(() => ({ emit }));
+    const appWithSocket = createApp({ to });
 
     const response = await request(appWithSocket)
       .post('/api/continuity/alerts')
       .set('Authorization', 'Bearer ' + token)
-      .send({ course: 'course-1', title: 'Class update', message: 'Please check the course page.' });
+      .send({
+        course: 'course-1',
+        title: 'Class update',
+        message: 'Please check the course page.',
+        sourceProvider: 'public_infobanjir',
+        sourceUrl: 'https://publicinfobanjir.water.gov.my/main/?lang=en',
+      });
 
     expect(response.status).toBe(201);
+    expect(CampusAlert.create).toHaveBeenCalledWith(expect.objectContaining({
+      sourceProvider: 'public_infobanjir',
+      sourceName: 'Public InfoBanjir',
+      sourceUrl: 'https://publicinfobanjir.water.gov.my/main/?lang=en',
+    }));
     expect(ActivityLog.create).toHaveBeenCalledWith(expect.objectContaining({
       course: course.id,
       courseCode: course.code,
@@ -135,6 +245,33 @@ describe('ILMARA API health', () => {
     expect(emit).toHaveBeenCalledWith('activity:new', expect.objectContaining({
       action: 'campus_alert.published',
     }));
+  });
+
+  test('targets class-switch alerts to the selected class room', async () => {
+    const jwt = require('jsonwebtoken');
+    const admin = { id: 'admin-1', name: 'Admin', role: 'admin' };
+    const course = {
+      id: 'course-1', code: 'BIO101', title: 'Biology',
+      classes: [{ _id: 'class-a', lecturer: 'lecturer-a', students: ['student-a'] }, { _id: 'class-b', lecturer: 'lecturer-b', students: ['student-b'] }],
+    };
+    const alert = { id: 'alert-2', populate: jest.fn().mockResolvedValue({ id: 'alert-2', title: 'Class switch' }) };
+    const emit = jest.fn();
+    const to = jest.fn(() => ({ emit }));
+    User.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(admin) });
+    Course.findById.mockResolvedValue(course);
+    CampusAlert.create.mockResolvedValue(alert);
+    ActivityLog.create.mockResolvedValue({ action: 'campus_alert.published', summary: 'Published campus alert: Class switch' });
+    const token = jwt.sign({ id: admin.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
+
+    const response = await request(createApp({ to }))
+      .post('/api/continuity/alerts')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ course: 'course-1', alertType: 'class_switch', classIds: ['class-a'], title: 'Class switch', message: 'Move online.' });
+
+    expect(response.status).toBe(201);
+    expect(CampusAlert.create).toHaveBeenCalledWith(expect.objectContaining({ alertType: 'class_switch', classIds: ['class-a'] }));
+    expect(to).toHaveBeenCalledWith('course-1:class:class-a');
+    expect(to).not.toHaveBeenCalledWith('course-1');
   });
 
   test('persists and broadcasts an audit entry when an administrator changes alert status', async () => {
@@ -157,7 +294,8 @@ describe('ILMARA API health', () => {
       summary: 'Marked campus alert as resolved: Class update',
     });
     const token = jwt.sign({ id: admin.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
-    const appWithSocket = createApp({ to: jest.fn(() => ({ emit })) });
+    const to = jest.fn(() => ({ emit }));
+    const appWithSocket = createApp({ to });
 
     const response = await request(appWithSocket)
       .patch('/api/continuity/alerts/alert-1/status')
@@ -171,19 +309,13 @@ describe('ILMARA API health', () => {
       summary: 'Marked campus alert as resolved: Class update',
       alertId: alert.id,
     }));
+    expect(to).toHaveBeenCalledWith(course.id);
     expect(emit).toHaveBeenCalledWith('activity:new', expect.objectContaining({
       action: 'campus_alert.status_changed',
     }));
   });
 
-  test('always creates student accounts, even if another role is requested', async () => {
-    User.create.mockResolvedValue({
-      id: 'student-1',
-      name: 'Student',
-      email: 'student@ilmara.edu.my',
-      role: 'student',
-    });
-
+  test('rejects public registration', async () => {
     const response = await request(app).post('/api/auth/register').send({
       name: 'Student',
       email: 'student@ilmara.edu.my',
@@ -191,9 +323,9 @@ describe('ILMARA API health', () => {
       role: 'admin',
     });
 
-    expect(response.status).toBe(201);
-    expect(User.create).toHaveBeenCalledWith(expect.objectContaining({ role: 'student' }));
-    expect(response.body.user.role).toBe('student');
+    expect(response.status).toBe(403);
+    expect(response.body.error).toMatch(/administrator/i);
+    expect(User.create).not.toHaveBeenCalled();
   });
 
   test('allows administrators to create private user accounts with hashed passwords', async () => {
@@ -290,23 +422,6 @@ describe('ILMARA API health', () => {
     expect(response.body.user).toBeUndefined();
   });
 
-  test('requires university email and a strong password for public registration', async () => {
-    const invalidEmail = await request(app).post('/api/auth/register').send({
-      name: 'Student',
-      email: 'student@example.edu',
-      password: 'Password1!',
-    });
-    const weakPassword = await request(app).post('/api/auth/register').send({
-      name: 'Student',
-      email: 'student@ilmara.edu.my',
-      password: 'password',
-    });
-
-    expect(invalidEmail.status).toBe(400);
-    expect(weakPassword.status).toBe(400);
-    expect(User.create).not.toHaveBeenCalled();
-    expect(bcrypt.hash).not.toHaveBeenCalled();
-  });
 
   test('allows administrators to reset a user password using the strong password policy', async () => {
     const jwt = require('jsonwebtoken');
@@ -435,7 +550,7 @@ describe('ILMARA API health', () => {
     expect(response.body.error).toBe('Insufficient role');
   });
 
-  test('automatically assigns new enrollees to the least-full teacher class', async () => {
+  test('rejects student self-enrollment', async () => {
     const jwt = require('jsonwebtoken');
     const student = { id: 'student-4', name: 'Student', role: 'student' };
     const course = {
@@ -455,11 +570,8 @@ describe('ILMARA API health', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({});
 
-    expect(response.status).toBe(200);
-    expect(course.save).toHaveBeenCalled();
-    expect(course.classes.map(group => group.students.length)).toEqual([2, 2]);
-    expect(course.classes[0].students).toContain('student-1');
-    expect(course.classes[1].students).toContain(student.id);
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe('Insufficient role');
   });
 
   test('lets admins assign multiple existing teachers to a course', async () => {
@@ -476,11 +588,10 @@ describe('ILMARA API health', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         title: 'Biology',
-        code: 'BIO101',
+        code: 'BIO000101',
         lecturers: ['teacher-1', 'teacher-2'],
         classNames: { 'teacher-1': 'Morning class', 'teacher-2': 'Afternoon class' },
       });
-
     expect(response.status).toBe(201);
     expect(Course.create).toHaveBeenCalledWith(expect.objectContaining({
       lecturer: 'teacher-1',
@@ -490,6 +601,252 @@ describe('ILMARA API health', () => {
         { lecturer: 'teacher-2', name: 'Afternoon class', students: [] },
       ],
     }));
+  });
+
+  test('creates course text resources for text-based low-bandwidth learning', async () => {
+    const jwt = require('jsonwebtoken');
+    const admin = { id: 'admin-1', name: 'Admin', role: 'admin' };
+    User.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(admin) });
+    User.find.mockReturnValue({ select: jest.fn().mockResolvedValue([{ _id: 'teacher-1' }]) });
+    Course.create.mockImplementation(async course => course);
+    const token = jwt.sign({ id: admin.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
+
+    const response = await request(app)
+      .post('/api/courses')
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        title: 'Reading Skills',
+        code: 'REA000101',
+        diploma: 'Diploma in Reading',
+        lecturers: ['teacher-1'],
+        textResources: [{ title: 'Course overview', content: 'This course uses text-first learning materials.' }],
+      });
+
+    expect(response.status).toBe(201);
+    expect(Course.create).toHaveBeenCalledWith(expect.objectContaining({
+      textResources: [{ title: 'Course overview', content: 'This course uses text-first learning materials.' }],
+    }));
+  });
+
+  test('requires new course codes to have three letters and six digits and normalizes case', async () => {
+    const jwt = require('jsonwebtoken');
+    const admin = { id: 'admin-1', name: 'Admin', role: 'admin' };
+    User.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(admin) });
+    User.find.mockReturnValue({ select: jest.fn().mockResolvedValue([{ _id: 'lecturer-1' }]) });
+    Course.create.mockImplementation(async course => course);
+    const token = jwt.sign({ id: admin.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
+
+    const invalidResponse = await request(app)
+      .post('/api/courses')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ title: 'Programming', code: 'DIT123', lecturers: ['lecturer-1'] });
+    const validResponse = await request(app)
+      .post('/api/courses')
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        title: 'Programming',
+        code: 'dit123456',
+        diploma: 'Diploma in Information Technology',
+        lecturers: ['lecturer-1'],
+      });
+
+    expect(invalidResponse.status).toBe(400);
+    expect(invalidResponse.body.error).toMatch(/three letters followed by six digits/);
+    expect(validResponse.status).toBe(201);
+    expect(Course.create).toHaveBeenCalledWith(expect.objectContaining({
+      code: 'DIT123456',
+      diploma: 'Diploma in Information Technology',
+    }));
+  });
+
+  test('submissions ignore student-supplied grade fields', async () => {
+    const jwt = require('jsonwebtoken');
+    const student = { id: 'student-1', name: 'Student', role: 'student' };
+    const assignment = { id: 'assignment-1', course: 'course-1' };
+    const course = { students: ['student-1'] };
+    const savedSubmission = { id: 'submission-1', text: 'My work', assignment: 'assignment-1', student: 'student-1' };
+    User.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(student) });
+    Assignment.findById.mockResolvedValue(assignment);
+    Course.findById.mockResolvedValue(course);
+    Submission.findOneAndUpdate.mockResolvedValue(savedSubmission);
+    const token = jwt.sign({ id: student.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
+
+    const emptyResponse = await request(app)
+      .post('/api/assignments/assignment-1/submissions')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ text: '   ' });
+    const response = await request(app)
+      .post('/api/assignments/assignment-1/submissions')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ text: 'My work', grade: 100, feedback: 'changed' });
+
+    expect(emptyResponse.status).toBe(400);
+    expect(emptyResponse.body.error).toMatch(/provide text or a file URL/i);
+    expect(response.status).toBe(201);
+    expect(Submission.findOneAndUpdate).toHaveBeenCalledWith(
+      { assignment: 'assignment-1', student: 'student-1' },
+      expect.not.objectContaining({ grade: 100, feedback: 'changed' }),
+      expect.any(Object),
+    );
+  });
+
+  test('allows an assigned lecturer to upload a course file resource', async () => {
+    const jwt = require('jsonwebtoken');
+    const lecturer = { id: 'lecturer-1', name: 'Lecturer', role: 'lecturer' };
+    const course = { id: 'course-1', lecturer: 'lecturer-1', lecturers: ['lecturer-1'], classes: [], students: [], fileResources: [], save: jest.fn() };
+    User.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(lecturer) });
+    Course.findById.mockResolvedValue(course);
+    const token = jwt.sign({ id: lecturer.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
+
+    const response = await request(app)
+      .post('/api/courses/course-1/resources')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ file: { name: 'notes.pdf', mimeType: 'application/pdf', size: 12, data: 'data:application/pdf;base64,JVBERi0xLjQ=' } });
+
+    expect(response.status).toBe(201);
+    expect(course.save).toHaveBeenCalled();
+    expect(response.body).toMatchObject({ name: 'notes.pdf', mimeType: 'application/pdf', size: 12 });
+  });
+
+  test.each([
+    ['lecturer', { id: 'lecturer-1', name: 'Lecturer', role: 'lecturer' }],
+    ['admin', { id: 'admin-1', name: 'Admin', role: 'admin' }],
+  ])('allows an %s to delete a course file resource', async (_role, user) => {
+    const jwt = require('jsonwebtoken');
+    const course = { id: 'course-1', lecturer: 'lecturer-1', lecturers: ['lecturer-1'], classes: [], students: [], fileResources: [{ _id: 'resource-1', name: 'notes.pdf' }], save: jest.fn() };
+    User.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(user) });
+    Course.findById.mockResolvedValue(course);
+    const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
+
+    const response = await request(app)
+      .delete('/api/courses/course-1/resources/resource-1')
+      .set('Authorization', 'Bearer ' + token);
+
+    expect(response.status).toBe(204);
+    expect(course.fileResources).toHaveLength(0);
+    expect(course.save).toHaveBeenCalled();
+  });
+
+  test('accepts a student file submission without trusting grade fields', async () => {
+    const jwt = require('jsonwebtoken');
+    const student = { id: 'student-1', name: 'Student', role: 'student' };
+    const assignment = { id: 'assignment-1', course: 'course-1' };
+    const course = { students: ['student-1'] };
+    const savedSubmission = { id: 'submission-1', file: { name: 'work.txt' }, assignment: 'assignment-1', student: 'student-1' };
+    User.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(student) });
+    Assignment.findById.mockResolvedValue(assignment);
+    Course.findById.mockResolvedValue(course);
+    Submission.findOneAndUpdate.mockResolvedValue(savedSubmission);
+    const token = jwt.sign({ id: student.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
+
+    const response = await request(app)
+      .post('/api/assignments/assignment-1/submissions')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ file: { name: 'work.txt', mimeType: 'text/plain', size: 4, data: 'data:text/plain;base64,d29yaw==' }, grade: 100 });
+
+    expect(response.status).toBe(201);
+    expect(Submission.findOneAndUpdate).toHaveBeenCalledWith(
+      { assignment: 'assignment-1', student: 'student-1' },
+      expect.objectContaining({ file: expect.objectContaining({ name: 'work.txt' }) }),
+      expect.any(Object),
+    );
+    expect(Submission.findOneAndUpdate.mock.calls[0][1]).not.toHaveProperty('grade');
+  });
+
+  test('rejects file uploads larger than 750 KB', async () => {
+    const jwt = require('jsonwebtoken');
+    const lecturer = { id: 'lecturer-1', name: 'Lecturer', role: 'lecturer' };
+    const course = { id: 'course-1', lecturer: 'lecturer-1', lecturers: ['lecturer-1'], classes: [], students: [], fileResources: [], save: jest.fn() };
+    User.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(lecturer) });
+    Course.findById.mockResolvedValue(course);
+    const token = jwt.sign({ id: lecturer.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
+
+    const response = await request(app)
+      .post('/api/courses/course-1/resources')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ file: { name: 'large.zip', mimeType: 'application/zip', size: 750 * 1024 + 1, data: 'data:application/zip;base64,AA==' } });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toMatch(/750 KB/);
+  });
+
+  test('validates assignment creation fields and persists a valid assignment', async () => {
+    const jwt = require('jsonwebtoken');
+    const admin = { id: 'admin-1', name: 'Admin', role: 'admin' };
+    const course = { id: 'course-1', students: [] };
+    User.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(admin) });
+    Course.findById.mockResolvedValue(course);
+    Assignment.create.mockImplementation(async assignment => ({ id: 'assignment-1', ...assignment }));
+    const token = jwt.sign({ id: admin.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
+
+    const missingTitle = await request(app)
+      .post('/api/courses/course-1/assignments')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ instructions: 'Complete the practical.' });
+    const invalidDueDate = await request(app)
+      .post('/api/courses/course-1/assignments')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ title: 'Practical', dueAt: 'not-a-date' });
+    const validAssignment = await request(app)
+      .post('/api/courses/course-1/assignments')
+      .set('Authorization', 'Bearer ' + token)
+      .send({
+        title: '  Practical  ',
+        instructions: '  Complete the practical.  ',
+        dueAt: '2026-12-01',
+      });
+
+    expect(missingTitle.status).toBe(400);
+    expect(missingTitle.body.error).toMatch(/title is required/i);
+    expect(invalidDueDate.status).toBe(400);
+    expect(invalidDueDate.body.error).toMatch(/valid assignment due date/i);
+    expect(validAssignment.status).toBe(201);
+    expect(Assignment.create).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Practical',
+      instructions: 'Complete the practical.',
+      course: 'course-1',
+    }));
+  });
+
+  test('allows assigned lecturers to edit and delete assignments and removes submissions', async () => {
+    const jwt = require('jsonwebtoken');
+    const lecturer = { id: 'lecturer-1', name: 'Lecturer', role: 'lecturer' };
+    const assignment = {
+      id: 'assignment-1',
+      course: 'course-1',
+      title: 'Old title',
+      instructions: 'Old instructions',
+      save: jest.fn().mockResolvedValue(undefined),
+      deleteOne: jest.fn().mockResolvedValue(undefined),
+    };
+    const course = {
+      id: 'course-1',
+      lecturer: 'lecturer-1',
+      lecturers: ['lecturer-1'],
+      classes: [],
+      students: [],
+    };
+    User.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(lecturer) });
+    Assignment.findById.mockResolvedValue(assignment);
+    Course.findById.mockResolvedValue(course);
+    Submission.deleteMany.mockResolvedValue({});
+    const token = jwt.sign({ id: lecturer.id }, process.env.JWT_SECRET || 'local-development-secret-change-me');
+
+    const editResponse = await request(app)
+      .patch('/api/assignments/assignment-1')
+      .set('Authorization', 'Bearer ' + token)
+      .send({ title: 'Updated exercise', instructions: 'Updated instructions', dueAt: '2026-12-10' });
+    const deleteResponse = await request(app)
+      .delete('/api/assignments/assignment-1')
+      .set('Authorization', 'Bearer ' + token);
+
+    expect(editResponse.status).toBe(200);
+    expect(assignment.title).toBe('Updated exercise');
+    expect(assignment.instructions).toBe('Updated instructions');
+    expect(assignment.save).toHaveBeenCalled();
+    expect(deleteResponse.status).toBe(204);
+    expect(Submission.deleteMany).toHaveBeenCalledWith({ assignment: 'assignment-1' });
+    expect(assignment.deleteOne).toHaveBeenCalled();
   });
 
   test('restricts course record management to administrators', async () => {
@@ -535,7 +892,7 @@ describe('ILMARA API health', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         title: 'Biology',
-        code: 'BIO101',
+        code: 'BIO000101',
         lecturers: ['teacher-1', 'teacher-2'],
         classNames: { 'teacher-1': 'Morning class', 'teacher-2': 'Afternoon class' },
       });

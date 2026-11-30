@@ -1,12 +1,10 @@
 name: ILMARA CI
+
 on: [push, pull_request]
+
 jobs:
   verify:
     runs-on: ubuntu-latest
-    services:
-      mongo:
-        image: mongo:7
-        ports: [27017:27017]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,8 +13,51 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npm run test:frontend
+      - run: npm run test:backend
       - run: npm run build
-      - run: npm test -- --passWithNoTests
+      - name: Start app for frontend integration tests
+        run: |
+          PORT=3000 MONGO_URI= npm start > /tmp/ilmara.log 2>&1 &
+          echo $! > /tmp/ilmara.pid
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4300/api/health >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/ilmara.log
+          exit 1
+      - run: npm run test:integration:frontend
         env:
-          MONGO_URI: mongodb://localhost:27017/ilmara_test
-          JWT_SECRET: ci-test-secret
+          ILMARA_WEB_URL: http://127.0.0.1:4300
+      - name: Stop app
+        if: always()
+        run: if [ -f /tmp/ilmara.pid ]; then kill "$(cat /tmp/ilmara.pid)" || true; fi
+      - name: Responsive usability smoke test
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e:responsive
+        env:
+          CI: true
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and run Docker deployment
+        run: |
+          docker compose config --quiet
+          docker compose up --build -d
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4300/api/health >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --fail http://127.0.0.1:4301/api/health
+          curl --fail http://127.0.0.1:4300/api/health
+          curl --fail http://127.0.0.1:4300/ | grep -qi '<ilmara-app'
+          docker compose ps
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop Docker deployment
+        if: always()
+        run: docker compose down
