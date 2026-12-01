@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Innovative Learning Management and Academic Resource Access (ILMARA)
 
 **Empowering Your University Learning Journey.**
@@ -93,3 +94,6 @@ Campus continuity notices are university-authored course updates. The optional s
 The Malaysia-focused contribution is a course-scoped continuity workflow that brings clearly attributed flood/weather reference links and authorised university decisions into the same workspace. It is intended for administrators, lecturers, and enrolled students: administrators publish the final class update, lecturers and students receive course-visible notices, and external agency pages remain reference sources rather than the university's decision.
 
 Evaluate the feature against the institution's existing process, such as separate WhatsApp, email, portal, or telephone announcements. Candidate measures are time from an external reference to an in-platform update, percentage of affected students reached, consistency of notices across courses, and administrator workload. The project is a local prototype; usefulness and novelty claims should be validated through intended-user testing and measured outcomes rather than asserted automatically.
+=======
+# MAL3020-FULL-STACK-DEVELOPMENT-SHALINIE
+>>>>>>> 8e7ab5feedf9e5166cd435df5215830ec42c6f06
