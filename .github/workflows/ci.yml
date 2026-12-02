@@ -29,15 +29,15 @@ jobs:
       - run: npm run test:integration:frontend
         env:
           ILMARA_WEB_URL: http://127.0.0.1:4300
-      - name: Stop app
-        if: always()
-        run: if [ -f /tmp/ilmara.pid ]; then kill "$(cat /tmp/ilmara.pid)" || true; fi
       - name: Responsive usability smoke test
         run: |
           npx playwright install --with-deps chromium
           npm run test:e2e:responsive
         env:
           CI: true
+      - name: Stop app
+        if: always()
+        run: if [ -f /tmp/ilmara.pid ]; then kill "$(cat /tmp/ilmara.pid)" || true; fi
 
   docker-smoke:
     runs-on: ubuntu-latest

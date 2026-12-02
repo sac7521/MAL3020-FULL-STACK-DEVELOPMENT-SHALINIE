@@ -1,0 +1,86 @@
+name: ILMARA Continuous Deployment
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build, deploy and smoke-test Docker Compose
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run static analysis
+        run: npm run lint
+
+      - name: Run frontend and backend tests
+        run: npm test
+
+      - name: Run backend integration tests
+        run: npm run test:integration:backend
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build and start deployment
+        run: docker compose up --build -d
+
+      - name: Wait for and verify deployment health
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4300/api/health >/dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 60 ]; then
+              docker compose ps
+              docker compose logs
+              exit 1
+            fi
+            sleep 2
+          done
+          curl --fail http://127.0.0.1:4301/api/health
+          curl --fail http://127.0.0.1:4300/api/health
+          curl --fail http://127.0.0.1:4300/ | grep -qi '<ilmara-app'
+          docker compose ps
+
+      - name: Run frontend/API integration tests
+        run: npm run test:integration:frontend
+        env:
+          ILMARA_WEB_URL: http://127.0.0.1:4300
+
+      - name: Run responsive browser smoke tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e:responsive
+        env:
+          CI: true
+
+      - name: Show deployment logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Remove deployment after validation
+        if: always()
+        run: docker compose down
