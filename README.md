@@ -41,58 +41,183 @@ MongoDB container :27017
 
 The web container serves the Angular production build through Nginx. Nginx forwards API and Socket.IO requests to the API container. The API connects to MongoDB through the internal Docker service name `mongo`. MongoDB is not exposed as a host port in the Compose file.
 
-## Run with Docker Compose
+## Installation prerequisites
 
-Install Docker Desktop, then run the following commands from the project root:
+Choose either the Docker setup or the local-development setup. Do not start both MongoDB setups on the same port unless you intentionally use different ports.
+
+Required software:
+
+1. Git, to clone and update the repository.
+2. Node.js 22.12 or newer, which is required by [package.json](./package.json).
+3. Docker Desktop with Docker Compose, for the recommended full-stack setup.
+4. MongoDB 7 or newer only when running the application without Docker.
+5. A modern browser such as Chrome, Edge or Firefox.
+
+Confirm the tools in PowerShell:
+
+```powershell
+git --version
+node --version
+npm.cmd --version
+docker --version
+docker compose version
+```
+
+## Step-by-step local installation
+
+Use this option when you want Angular and the Express API to run as normal Node.js processes while MongoDB runs locally.
+
+### 1. Clone and enter the project
+
+```powershell
+git clone https://github.com/sac7521/MAL3020-FULL-STACK-DEVELOPMENT-SHALINIE.git
+Set-Location MAL3020-FULL-STACK-DEVELOPMENT-SHALINIE
+```
+
+If the repository is already open, use:
+
+```powershell
+Set-Location D:\ilmara
+```
+
+### 2. Install MongoDB locally
+
+Install MongoDB Community Server 7 or newer and make sure the MongoDB service is running on port `27017`. MongoDB Compass is optional but useful for inspecting the database.
+
+Verify the server:
+
+```powershell
+mongosh "mongodb://localhost:27017/ilmara"
+```
+
+In the Mongo shell, test the connection:
+
+```javascript
+db.adminCommand({ ping: 1 })
+```
+
+The result should contain `ok: 1`. Exit with `exit`.
+
+### 3. Install Node dependencies
+
+```powershell
+npm.cmd ci
+```
+
+Use `npm.cmd install` only when the lockfile must be regenerated. `npm.cmd ci` is preferred for a reproducible installation.
+
+### 4. Create the local environment file
+
+```powershell
+Copy-Item .env.example .env
+```
+
+The local `.env` should contain:
+
+```dotenv
+PORT=3000
+MONGO_URI=mongodb://localhost:27017/ilmara
+JWT_SECRET=replace-with-a-long-random-development-secret
+CLIENT_ORIGIN=http://localhost:4300
+```
+
+The Angular development proxy sends `/api` and Socket.IO requests to port `3000`, so do not change the local API port to `4301` unless you also update [proxy.conf.json](./proxy.conf.json).
+
+### 5. Start the application
+
+```powershell
+npm.cmd start
+```
+
+This starts the Express API on port `3000` and Angular on port `4300`. Open <http://localhost:4300>.
+
+The API health endpoint is <http://localhost:3000/api/health>. Through the Angular proxy, use <http://localhost:4300/api/health>.
+
+### 6. Stop the local application
+
+Press `Ctrl+C` in the terminal running `npm.cmd start`. MongoDB can remain running as a Windows service for the next development session.
+
+## Step-by-step Docker installation
+
+Docker Compose is the recommended way to run the complete project because it starts MongoDB, the API and Nginx in separate containers. A local MongoDB installation is not required for this option.
+
+### 1. Start Docker Desktop
+
+Open Docker Desktop and wait until the Docker engine reports that it is running.
+
+### 2. Validate the Compose file
+
+From the project root:
 
 ```powershell
 docker compose config --quiet
+```
+
+No error output means the Compose configuration is valid.
+
+### 3. Build and start all services
+
+```powershell
 docker compose up --build -d
+```
+
+The services are:
+
+| Service | Purpose | Container port | Host access |
+|---|---|---:|---:|
+| `mongo` | MongoDB persistence | 27017 | Internal Docker network only |
+| `api` | Express, JWT and Socket.IO server | 4301 | `localhost:4301` |
+| `web` | Angular production files and Nginx proxy | 80 | `localhost:4300` |
+
+The API waits for MongoDB's health check before starting. The `ilmara-mongo-data` named volume keeps MongoDB data when containers are restarted.
+
+### 4. Confirm container status
+
+```powershell
 docker compose ps
 ```
 
-Open the application at <http://localhost:4300>.
+The `mongo` service should show `healthy`, and the `api` and `web` services should be running.
 
-The API is available directly at <http://localhost:4301>. Health checks are available at:
-
-```text
-http://localhost:4301/api/health
-http://localhost:4300/api/health
-```
-
-Both endpoints should return:
-
-```json
-{"status":"ok"}
-```
-
-View service logs with:
+### 5. Verify the deployment
 
 ```powershell
-docker compose logs --tail=50 api web mongo
+(Invoke-WebRequest -UseBasicParsing http://localhost:4301/api/health).Content
+(Invoke-WebRequest -UseBasicParsing http://localhost:4300/api/health).Content
+(Invoke-WebRequest -UseBasicParsing http://localhost:4300/).StatusCode
 ```
 
-Stop the deployment with:
+Expected output is `{"status":"ok"}` for both health requests and status code `200` for the web request. Open <http://localhost:4300> in a browser.
+
+### 6. Inspect logs
+
+```powershell
+docker compose logs --tail=50 mongo api web
+```
+
+Follow logs while troubleshooting:
+
+```powershell
+docker compose logs -f api web
+```
+
+Press `Ctrl+C` to stop following logs.
+
+### 7. Stop or reset Docker
+
+Stop containers but keep the database volume:
 
 ```powershell
 docker compose down
 ```
 
-The MongoDB data is stored in the named `ilmara-mongo-data` volume. The Compose configuration is in [docker-compose.yml](./docker-compose.yml).
-
-## Run locally
-
-Requires Node.js 22 or newer and MongoDB 7 or newer.
+To remove the containers and the MongoDB data volume as well, use the following only when the data is disposable:
 
 ```powershell
-npm.cmd install
-Copy-Item .env.example .env
-npm.cmd start
+docker compose down -v
 ```
 
-`npm start` launches the API on port `3000` and Angular on port `4300`. Open <http://localhost:4300>. Angular proxies API requests to `http://localhost:3000` during local development.
-
-Set a unique `JWT_SECRET` in `.env` before using accounts beyond local development. The environment example is [.env.example](./.env.example).
+The Docker configuration is in [docker-compose.yml](./docker-compose.yml), the API image is built by [server/Dockerfile](./server/Dockerfile), and the Angular/Nginx image is built by [Dockerfile](./Dockerfile).
 
 ## Accounts and roles
 
@@ -108,6 +233,77 @@ db.users.updateOne(
 ```
 
 Administrators manage users, courses, rosters, lecturers, class groups, timetables and continuity alerts. Lecturers manage learning activities for assigned courses. Students access permitted courses, resources, announcements, chat and assignments.
+
+### Restore the downloaded database backup
+
+The committed [ilmara-database-backup-2026-12-03.zip](./ilmara-database-backup-2026-12-03.zip) is a logical JSON backup. To use it on another computer:
+
+1. Download the ZIP from GitHub and place it in the project root.
+2. Extract it:
+
+```powershell
+Expand-Archive `
+  -Path .\ilmara-database-backup-2026-12-03.zip `
+  -DestinationPath .\database-backup-2026-12-03
+```
+
+3. Install dependencies if this is a new checkout:
+
+```powershell
+npm.cmd ci
+```
+
+4. For a local MongoDB restore, set the connection in `.env`:
+
+```dotenv
+MONGO_URI=mongodb://localhost:27017/ilmara
+```
+
+Make sure local MongoDB is running:
+
+```powershell
+Start-Service MongoDB
+```
+
+5. Restore the backup into the selected `ilmara` database:
+
+```powershell
+node scripts/restore-database-backup.js .\database-backup-2026-12-03 --replace
+```
+
+The `--replace` option clears the collections listed in `manifest.json` before inserting the backup documents. Do not use it against a database containing data that must be kept.
+
+For a Docker MongoDB restore, the `mongo` service is private to the Compose network, so do not use `mongodb://localhost:27017/ilmara` from the host. Start the API and database containers, copy the extracted backup and restore utility into the API container, then run the utility using the API container's `MONGO_URI`:
+
+```powershell
+docker compose up -d mongo api
+docker compose cp .\database-backup-2026-12-03 api:/tmp/database-backup-2026-12-03
+docker compose cp .\scripts\restore-database-backup.js api:/tmp/restore-database-backup.js
+docker compose exec api node /tmp/restore-database-backup.js /tmp/database-backup-2026-12-03 --replace
+```
+
+The API container connects to MongoDB as `mongodb://mongo:27017/ilmara` through the internal Compose network.
+
+6. Verify the restored data:
+
+```powershell
+mongosh "mongodb://localhost:27017/ilmara"
+```
+
+```javascript
+show collections
+db.users.find({}, { _id: 0, name: 1, email: 1, role: 1 })
+db.courses.countDocuments()
+exit
+```
+
+7. Start ILMARA:
+
+```powershell
+npm.cmd start
+```
+
+Open <http://localhost:4300> and sign in with an account listed by `db.users.find`. The backup contains password hashes, not recoverable plain-text passwords. If a password is unknown, reset it through an administrator account.
 
 ## API outline
 
