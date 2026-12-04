@@ -82,12 +82,24 @@ Set-Location D:\ilmara
 
 ### 2. Install MongoDB locally
 
-Install MongoDB Community Server 7 or newer and make sure the MongoDB service is running on port `27017`. MongoDB Compass is optional but useful for inspecting the database.
+Install MongoDB Community Server 7 or newer and make sure the MongoDB service is running on port `27017`. MongoDB Compass is optional but useful for inspecting the database. If MongoDB authentication is enabled, you must provide a MongoDB username and password; the commands without credentials will produce `MongoServerError[Unauthorized]`.
 
-Verify the server:
+For a MongoDB installation without authentication, verify the server with:
 
 ```powershell
 mongosh "mongodb://localhost:27017/ilmara"
+```
+
+For an authenticated MongoDB installation, use this command and enter the password when prompted:
+
+```powershell
+mongosh --host localhost --port 27017 --username "<mongo-admin-user>" --authenticationDatabase admin --password
+```
+
+After connecting to an authenticated server, select the application database:
+
+```javascript
+use ilmara
 ```
 
 In the Mongo shell, test the connection:
@@ -123,7 +135,44 @@ CLIENT_ORIGIN=http://localhost:4300
 
 The Angular development proxy sends `/api` and Socket.IO requests to port `3000`, so do not change the local API port to `4301` unless you also update [proxy.conf.json](./proxy.conf.json).
 
-### 5. Start the application
+If authentication is enabled, replace `MONGO_URI` with a credential-bearing URI:
+
+```dotenv
+MONGO_URI=mongodb://<mongo-user>:<url-encoded-password>@localhost:27017/ilmara?authSource=admin
+```
+
+URL-encode special password characters such as `@`, `:`, `/`, `?` and `#`. Do not commit the real password or `.env` file.
+
+### 5. Seed the existing demonstration database
+
+The repository includes `ilmara-database-backup-2026-12-03.zip`, containing the existing demonstration users, courses, assignments, announcements, messages and submissions. Seed it after configuring `MONGO_URI` in `.env`:
+
+```powershell
+npm.cmd run seed
+```
+
+The seed command adds only documents whose `_id` is not already present, so existing records that users have edited are preserved. It can be run repeatedly. If the ZIP is stored somewhere else, pass its path:
+
+```powershell
+node scripts/seed-database.js "C:\path\to\ilmara-database-backup-2026-12-03.zip"
+```
+
+To reset the listed collections to the archived demonstration data, use the explicit replacement option. This deletes current documents in those collections first:
+
+```powershell
+npm.cmd run seed -- --replace
+```
+
+For Docker, start MongoDB and the API first, copy the archive and script into the API container, then run the seed against the container's internal MongoDB URI:
+
+```powershell
+docker compose up -d mongo api
+docker compose cp .\ilmara-database-backup-2026-12-03.zip api:/tmp/ilmara-database-backup.zip
+docker compose cp .\scripts\seed-database.js api:/tmp/seed-database.js
+docker compose exec api node /tmp/seed-database.js /tmp/ilmara-database-backup.zip
+```
+
+### 6. Start the application
 
 ```powershell
 npm.cmd start
@@ -133,7 +182,7 @@ This starts the Express API on port `3000` and Angular on port `4300`. Open <htt
 
 The API health endpoint is <http://localhost:3000/api/health>. Through the Angular proxy, use <http://localhost:4300/api/health>.
 
-### 6. Stop the local application
+### 7. Stop the local application
 
 Press `Ctrl+C` in the terminal running `npm.cmd start`. MongoDB can remain running as a Windows service for the next development session.
 
@@ -253,10 +302,16 @@ Expand-Archive `
 npm.cmd ci
 ```
 
-4. For a local MongoDB restore, set the connection in `.env`:
+4. For a local MongoDB restore, set the connection in `.env`. For an unauthenticated local server:
 
 ```dotenv
 MONGO_URI=mongodb://localhost:27017/ilmara
+```
+
+For an authenticated server, use:
+
+```dotenv
+MONGO_URI=mongodb://<mongo-user>:<url-encoded-password>@localhost:27017/ilmara?authSource=admin
 ```
 
 Make sure local MongoDB is running:
@@ -287,10 +342,11 @@ The API container connects to MongoDB as `mongodb://mongo:27017/ilmara` through 
 6. Verify the restored data:
 
 ```powershell
-mongosh "mongodb://localhost:27017/ilmara"
+mongosh --host localhost --port 27017 --username "<mongo-admin-user>" --authenticationDatabase admin --password
 ```
 
 ```javascript
+use ilmara
 show collections
 db.users.find({}, { _id: 0, name: 1, email: 1, role: 1 })
 db.courses.countDocuments()

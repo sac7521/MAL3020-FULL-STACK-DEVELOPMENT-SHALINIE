@@ -9,6 +9,7 @@
     "start": "node scripts/start.js",
     "dev": "node scripts/start.js",
     "api": "node server/src/index.js",
+    "seed": "node scripts/seed-database.js",
     "client": "ng serve --host 0.0.0.0 --port 4300",
     "build": "ng build --configuration production",
     "test:frontend": "jest --runInBand --runTestsByPath client/src/auth-ui.test.js",
